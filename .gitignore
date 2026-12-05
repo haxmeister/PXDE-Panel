@@ -1,0 +1,6 @@
+/Makefile
+/MYMETA.*
+/blib/
+/pm_to_blib
+/cover_db/
+/PXDE-Panel-*
