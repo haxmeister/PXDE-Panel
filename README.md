@@ -10,9 +10,9 @@ Requires Perl 5.36+, an X11 session, Linux::Event, RmlUi (SDL3/OpenGL backend),
 and X11::Protocol. Install the system development dependencies for those
 distributions if they are not already available.
 
-For this development checkpoint, build and install RmlUi from its
-feature/native-window-control branch before running the panel. The published
-RmlUi 0.03 does not yet expose the required window API.
+PXDE Panel requires RmlUi 0.04 or newer for native window control.
+If 0.04 is not yet on CPAN, build and install it from the main branch of
+https://github.com/haxmeister/perl-RmlUi before installing the panel.
 
     cpanm --installdeps .
     perl Makefile.PL

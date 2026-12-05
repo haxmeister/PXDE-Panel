@@ -25,7 +25,7 @@ the first panel window.
 ## Next checkpoints
 
 1. Validate dock placement/reservation and clean teardown in XFCE4.
-2. Native window and pre-map configuration are implemented on development
-   branches; verify them in XFCE4. Improve SDL wake integration; measure idle cost.
+2. Native window and pre-map configuration are implemented and tested in
+   XFCE4. Improve SDL wake integration and measure idle cost.
 3. Add window/workspace subscriptions and first taskbar/workspace widgets.
 4. Add application launching and shared configuration/theming as needed.

@@ -19,8 +19,7 @@ sub run ($self) {
     # SDL must create an X11 window, including in a mixed session.
     local $ENV{SDL_VIDEO_DRIVER} = 'x11';
     require RmlUi;
-    croak 'Install the RmlUi native-window-control development branch first'
-        unless RmlUi::Context->can('window');
+    RmlUi->VERSION('0.04');
     require Linux::Event::Loop;
     require Linux::Event::Kernel::Timer;
     require PXDE::Panel::X11;

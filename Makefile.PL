@@ -10,7 +10,7 @@ WriteMakefile(
     EXE_FILES => ['bin/pxde-panel'],
     PREREQ_PM => {
         'Linux::Event' => '0.117',
-        'RmlUi' => '0.03',
+        'RmlUi' => '0.04',
         'X11::Protocol' => '0.56',
     },
     TEST_REQUIRES => { 'Test::More' => 0 },
