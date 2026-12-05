@@ -19,16 +19,24 @@ sub run ($self) {
     # SDL must create an X11 window, including in a mixed session.
     local $ENV{SDL_VIDEO_DRIVER} = 'x11';
     require RmlUi;
+    croak 'Install the RmlUi native-window-control development branch first'
+        unless RmlUi::Context->can('window');
     require Linux::Event::Loop;
     require Linux::Event::Kernel::Timer;
     require PXDE::Panel::X11;
     my $desktop = PXDE::Panel::X11->new;
     my $g = $desktop->geometry(edge => $self->{edge}, height => $self->{height});
-    my $title = "PXDE Panel ($$)";
-    my $ctx = RmlUi::open_window(title => $title, width => $g->{width},
-        height => $g->{height});
+    my $ctx = RmlUi::open_window(title => 'PXDE Panel',
+        width => $g->{width}, height => $g->{height},
+        x => $g->{x}, y => $g->{y},
+        resizable => 0, borderless => 1, hidden => 1);
     my ($loop, $frame, $clock);
     my $ok = eval {
+        my $window = $ctx->window or die "No native RmlUi window\n";
+        my $native = $window->native_handle;
+        die "RmlUi did not provide an X11 window ID\n"
+            unless $native->{platform} eq 'x11' && $native->{window};
+        $desktop->configure_dock($native->{window}, $g, $self->{reserve});
         my $doc = $ctx->load_document_from_string(PXDE::Panel::View->document)
             or die "Cannot load panel document\n";
         my $label = $doc->get_element_by_id('clock') or die "Missing clock element\n";
@@ -43,13 +51,12 @@ sub run ($self) {
         $update_clock->();
         $doc->show;
         $ctx->update or die "RmlUi update failed\n";
+        $window->show;
         $ctx->render or die "RmlUi render failed\n";
 
         $loop = Linux::Event::Loop->new;
         my $quit = 0;
         local $SIG{INT} = local $SIG{TERM} = sub { $quit = 1 };
-        my $deadline = Linux::Event::Kernel::Timer->now + 3;
-        my $dock;
         # SDL's bundled backend has no pollable event fd at present.
         # Keep this temporary UI pump separate from widget timers.
         $frame = Linux::Event::Kernel::Timer->new(loop => $loop, every => 0.05,
@@ -57,14 +64,6 @@ sub run ($self) {
                 if ($quit || !$ctx->process_events(0)) {
                     $loop->stop;
                     return;
-                }
-                if (!$dock) {
-                    $dock = $desktop->find_window($title, $$);
-                    if ($dock) {
-                        $desktop->configure_dock($dock, $g, $self->{reserve});
-                    } elsif (Linux::Event::Kernel::Timer->now >= $deadline) {
-                        die "Cannot locate the SDL panel window on X11\n";
-                    }
                 }
                 $ctx->update or die "RmlUi update failed\n";
                 $ctx->render or die "RmlUi render failed\n";

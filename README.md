@@ -10,6 +10,10 @@ Requires Perl 5.36+, an X11 session, Linux::Event, RmlUi (SDL3/OpenGL backend),
 and X11::Protocol. Install the system development dependencies for those
 distributions if they are not already available.
 
+For this development checkpoint, build and install RmlUi from its
+feature/native-window-control branch before running the panel. The published
+RmlUi 0.03 does not yet expose the required window API.
+
     cpanm --installdeps .
     perl Makefile.PL
     make test
@@ -38,13 +42,11 @@ into a reusable PXDE desktop integration library when a second component
 needs them. RmlUi remains a general-purpose library, not a PXDE dependency
 in reverse. Widget logic will remain Perl; styles use RML/RCSS.
 
-The current RmlUi window API does not expose a native X11 window handle,
-initial window flags or a pollable SDL event source. For this checkpoint
-only, the X11 adapter locates the process-specific SDL window by title and
-PID when present, then requests dock properties after creation. A 50 ms
-Linux::Event timer pumps and renders the SDL UI. These are provisional
-bridges: pre-map native dock setup and proper wake-driven integration
-should be implemented in RmlUi before treating this as a production panel.
+The panel opens a hidden, borderless SDL window through the extended RmlUi
+API, obtains its XID directly, sets EWMH dock properties before the initial
+map, then shows the window. No title lookup is needed. A 50 ms Linux::Event
+timer still pumps and renders the SDL UI until wake-driven integration is
+available. Native placement and window-manager behavior need desktop testing.
 
 The panel spans a single X root screen, not individual RandR monitors.
 Live display reconfiguration, plugin APIs, configuration persistence,
