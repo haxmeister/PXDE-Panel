@@ -17,7 +17,7 @@ sub new ($class, %arg) {
 sub run ($self) {
     croak 'An X11 DISPLAY is required' unless $ENV{DISPLAY};
     # SDL must create an X11 window, including in a mixed session.
-    local $ENV{SDL_VIDEODRIVER} = 'x11';
+    local $ENV{SDL_VIDEO_DRIVER} = 'x11';
     require RmlUi;
     require Linux::Event::Loop;
     require Linux::Event::Kernel::Timer;
