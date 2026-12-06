@@ -5,8 +5,8 @@ This is a development prototype.
 
 ## Install and try
 
-Requires Perl 5.36+, an X11 session, Linux::Event 0.120+, RmlUi 0.04+
-(with its SDL3/OpenGL backend), PXDE::XCB 0.001+ and PXDE::X11 0.001+.
+Requires Perl 5.36+, an X11 session, Linux::Event 0.120+, RmlUi 0.05+
+(with its SDL3/OpenGL backend), PXDE::XCB 0.001+ and PXDE::X11 0.002+.
 Install PXDE::XCB and PXDE::X11 from their main branches if they are not
 available on CPAN yet:
 
@@ -28,14 +28,7 @@ screen-space reservation enabled. Choose a free edge in XFCE4; use
 
     perl -Ilib bin/pxde-panel --edge top --height 36
 
-## Application icons (development branch)
-
-This checkpoint requires the `feature/window-icons` branch of
-[PXDE::X11](https://github.com/haxmeister/perl-PXDE-X11/tree/feature/window-icons)
-and the `feature/rgba-images` branch of
-[RmlUi](https://github.com/haxmeister/perl-RmlUi/tree/feature/rgba-images).
-Build and install both before running the panel. The version numbers are
-unchanged until release preparation.
+## Application icons
 
 Task buttons show the application's EWMH icon when available. The X11 worker
 validates icon properties, selects a small image, and caches it until the
