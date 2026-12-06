@@ -1,6 +1,7 @@
 use v5.36;
 use Test::More;
 use Time::HiRes qw(time);
+use MIME::Base64 qw(decode_base64);
 use PXDE::Panel;
 BEGIN {
     eval { require PXDE::Panel::X11; require PXDE::X11::Client;
@@ -51,6 +52,7 @@ property($root, '_NET_NUMBER_OF_DESKTOPS', 'CARDINAL', 2);
 property($root, '_NET_CURRENT_DESKTOP', 'CARDINAL', 0);
 property($win, '_NET_WM_STATE', 'ATOM');
 property($win, '_NET_WM_DESKTOP', 'CARDINAL', 0);
+property($win, '_NET_WM_ICON', 'CARDINAL', 1, 1, 0x80402010);
 $x->select_input($root, 1 << 20);
 my $loop = Linux::Event::Loop->new;
 my ($state, @results, @errors);
@@ -65,6 +67,7 @@ sub until_ok ($label, $condition) {
 }
 until_ok('worker initial snapshot', sub { $state });
 is_deeply [map { $_->{xid} } PXDE::Panel::View->tasks($state)], [$win], 'worker snapshot feeds task policy';
+is unpack('H*', decode_base64($state->{windows}[0]{icon}{rgba_base64})), '40201080', 'worker sends icon pixels to panel';
 my $view = bless { state => $state }, 'PXDE::Panel::View';
 for my $case (
     ["task-$win", 'WM_CHANGE_STATE', 3],
