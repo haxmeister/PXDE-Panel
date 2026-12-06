@@ -28,6 +28,23 @@ screen-space reservation enabled. Choose a free edge in XFCE4; use
 
     perl -Ilib bin/pxde-panel --edge top --height 36
 
+## Application icons (development branch)
+
+This checkpoint requires the `feature/window-icons` branch of
+[PXDE::X11](https://github.com/haxmeister/perl-PXDE-X11/tree/feature/window-icons)
+and the `feature/rgba-images` branch of
+[RmlUi](https://github.com/haxmeister/perl-RmlUi/tree/feature/rgba-images).
+Build and install both before running the panel. The version numbers are
+unchanged until release preparation.
+
+Task buttons show the application's EWMH icon when available. The X11 worker
+validates icon properties, selects a small image, and caches it until the
+window changes its icon or disappears. The panel shares identical images,
+keeps images across workspace changes, and reuses a bounded pool of native
+image slots without writing temporary image files. Missing or invalid icons
+use a small generic indicator. Icon-theme and legacy pixmap lookup remain
+future work.
+
 ## Taskbar and workspaces
 
 The taskbar shows application windows on the current workspace, including
