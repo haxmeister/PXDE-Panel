@@ -208,7 +208,7 @@ button.active { background-color: #315b83; border-color: #77b8ef; }
 button.hidden { color: #a4adba; }
 .task { max-width: 240px; }
 .task-icon, .task-fallback { display: inline-block; vertical-align: middle; margin-right: 5px; }
-.task-fallback { width: 12px; height: 10px; border: 1px #8191a7; background-color: #465368; }
+.task-fallback { width: 12px; height: 10px; border-width: 1px; border-color: #8191a7; background-color: #465368; }
 .workspace { max-width: 160px; }
 .status { padding: 5px; color: #a4adba; white-space: nowrap; }
 #clock { padding-right: 12px; flex-shrink: 0; }
