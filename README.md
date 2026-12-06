@@ -13,10 +13,12 @@ available on CPAN yet:
 - https://github.com/haxmeister/perl-PXDE-XCB
 - https://github.com/haxmeister/perl-PXDE-X11
 
-    cpanm --installdeps .
-    perl Makefile.PL
-    make test
-    perl -Ilib bin/pxde-panel --edge top --no-reserve
+```sh
+cpanm --installdeps .
+perl Makefile.PL
+make test
+perl -Ilib bin/pxde-panel --edge top --no-reserve
+```
 
 Stop with Ctrl+C in the terminal. Once installed, run pxde-panel directly.
 
@@ -83,7 +85,7 @@ SDL/OpenGL window and shutdown test:
 
 CI runs policy tests on threaded Perl 5.36, 5.40 and 5.44. A separate
 threaded Perl 5.44 job requires the native dependencies and Xvfb, tests real
-RmlUi events and X11 messages, and launches and stops the panel. A synthetic
+RmlUi events and X11 messages, and checks normal and failed graphical shutdown. A synthetic
 EWMH desktop checks protocol behavior; it does not replace XFWM4 testing.
 
 ## XFCE4 acceptance test

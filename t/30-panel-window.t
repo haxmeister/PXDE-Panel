@@ -19,53 +19,77 @@ my $x = PXDE::XCB->new;
 my $root = $x->screen->{root};
 # A managed but empty desktop lets the panel launch its worker normally.
 $x->change_property($root, $x->intern_atom('_NET_CLIENT_LIST'), 33, 32, '');
-my ($log) = tempfile(UNLINK => 1);
-my $pid = fork;
-die "fork: $!" unless defined $pid;
-if (!$pid) {
-    open STDOUT, '>&', $log or POSIX::_exit(125);
-    open STDERR, '>&', $log or POSIX::_exit(125);
-    exec $^X, (map { '-I' . $_ } grep { !ref } @INC), 'bin/pxde-panel', '--no-reserve';
-    POSIX::_exit(126);
-}
-my $child = $pid;
+my $child;
 END { if ($child) { kill 'KILL', $child; waitpid $child, 0 } }
-my ($panel, $worker);
-my $deadline = time + 20;
-while (time < $deadline) {
-    for my $win ($x->query_tree($root)->{children}->@*) {
-        my $type = eval { $x->get_property($win, $x->intern_atom('_NET_WM_WINDOW_TYPE')) };
-        next unless $type && $type->{format} == 32;
-        $panel = $win if grep { $_ == $x->intern_atom('_NET_WM_WINDOW_TYPE_DOCK') }
-            unpack 'L*', $type->{value};
+for my $failure (0, 1) {
+    my ($log) = tempfile(UNLINK => 1);
+    my $pid = fork;
+    die "fork: $!" unless defined $pid;
+    if (!$pid) {
+        open STDOUT, '>&', $log or POSIX::_exit(125);
+        open STDERR, '>&', $log or POSIX::_exit(125);
+        my @cmd = ('bin/pxde-panel', '--no-reserve');
+        if ($failure) {
+            # Inject a graphical exception after startup without a production test hook.
+            @cmd = ('-e', q{
+                use PXDE::Panel;
+                require RmlUi;
+                my $render = \&RmlUi::Context::render;
+                my $frames = 0;
+                no warnings 'redefine';
+                *RmlUi::Context::render = sub {
+                    die "Intentional render failure\n" if ++$frames > 10;
+                    $render->(@_);
+                };
+                PXDE::Panel->new(reserve => 0)->run;
+            });
+        }
+        exec $^X, (map { '-I' . $_ } grep { !ref } @INC), @cmd or POSIX::_exit(126);
     }
-    if (open my $fh, '<', "/proc/$pid/task/$pid/children") {
-        my $children = <$fh> // '';
-        ($worker) = $children =~ /(\d+)/;
-    }
-    last if $panel && $worker;
-    last if waitpid($pid, WNOHANG) == $pid;
-    sleep 0.05;
-}
-ok $panel, 'real SDL/OpenGL panel maps as a dock';
-ok $worker, 'panel launches separate desktop worker';
-my $status;
-if ($panel && $worker) {
-    my $hints = $x->get_property($panel, $x->intern_atom('WM_HINTS'));
-    is((unpack 'L*', $hints->{value})[1], 0, 'SDL panel input hint stays false after map');
-    kill 'TERM', $pid;
-    $deadline = time + 8;
+    $child = $pid;
+    my ($panel, $worker);
+    my $deadline = time + 20;
     while (time < $deadline) {
-        if (waitpid($pid, WNOHANG) == $pid) { $status = $?; $child = undef; last }
+        for my $win ($x->query_tree($root)->{children}->@*) {
+            my $type = eval { $x->get_property($win, $x->intern_atom('_NET_WM_WINDOW_TYPE')) };
+            next unless $type && $type->{format} == 32;
+            $panel = $win if grep { $_ == $x->intern_atom('_NET_WM_WINDOW_TYPE_DOCK') }
+                unpack 'L*', $type->{value};
+        }
+        if (open my $fh, '<', "/proc/$pid/task/$pid/children") {
+            my $children = <$fh> // '';
+            ($worker) = $children =~ /(\d+)/;
+        }
+        last if $panel && $worker;
+        if (waitpid($pid, WNOHANG) == $pid) { $child = undef; last }
         sleep 0.05;
     }
-    is $status, 0, 'SIGTERM exits cleanly';
-    ok !kill(0, $worker), 'worker gone before panel exits';
-    ok !grep($_ == $panel, $x->query_tree($root)->{children}->@*), 'native window destroyed';
+    ok $panel, 'real SDL/OpenGL panel maps as a dock';
+    ok $worker, 'panel launches separate desktop worker';
+    my $status;
+    if ($panel && $worker) {
+        my $hints = $x->get_property($panel, $x->intern_atom('WM_HINTS'));
+        is((unpack 'L*', $hints->{value})[1], 0, 'SDL panel input hint stays false after map');
+        kill 'TERM', $pid unless $failure;
+        $deadline = time + 8;
+        while (time < $deadline) {
+            if (waitpid($pid, WNOHANG) == $pid) { $status = $?; $child = undef; last }
+            sleep 0.05;
+        }
+        if ($failure) { ok defined($status) && $status != 0, 'graphical exception exits with failure' }
+        else { is $status, 0, 'SIGTERM exits cleanly' }
+        ok !kill(0, $worker), 'worker gone before panel exits';
+        ok !grep($_ == $panel, $x->query_tree($root)->{children}->@*), 'native window destroyed';
+    }
+    seek $log, 0, 0;
+    my $output = do { local $/; <$log> };
+    # RmlUi reports successful bundled-font loads at info level on stderr.
+    $output =~ s/^Loaded font face 'LatoLatin' \[[^\n]+\] from '[^\n]+LatoLatin-[^\n]+\.ttf'\.\n//mg;
+    if ($failure) { is $output, "Intentional render failure\n", 'original graphical error survives cleanup' }
+    else {
+        diag $output if length($output // '');
+        ok !length($output // ''), 'no native warnings or runtime errors';
+    }
 }
-seek $log, 0, 0;
-my $output = do { local $/; <$log> };
-diag $output if length($output // '');
-ok !length($output // ''), 'no native warnings or runtime errors';
 $x->close;
 done_testing;

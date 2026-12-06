@@ -48,7 +48,7 @@ jobs:
           (cd /tmp/pxde-x11 && perl Makefile.PL && make && make install)
           cpanm --notest Alien::FreeType Alien::RmlUi Alien::SDL3::Native
           git clone https://github.com/haxmeister/perl-RmlUi.git /tmp/rmlui
-          git -C /tmp/rmlui checkout c155f69
+          git -C /tmp/rmlui checkout c155f693df4f1783de2aa0804fc14ceb3dfefcc6
           (cd /tmp/rmlui && perl Makefile.PL && make && make test && make install)
       - name: Run native DOM, X11 worker and graphical lifecycle tests
         env:

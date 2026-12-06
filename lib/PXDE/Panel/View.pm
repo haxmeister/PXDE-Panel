@@ -116,9 +116,15 @@ body { margin: 0; padding: 0; background-color: #20242b;
        color: #e8eaf0; font-size: 14px; width: 100%; height: 100%; }
 #bar { display: flex; width: 100%; height: 100%; align-items: center; }
 #brand { padding-left: 12px; padding-right: 8px; font-weight: bold; flex-shrink: 0; }
-#workspaces { display: flex; max-width: 35%; flex-shrink: 0; overflow-x: auto; }
-#tasks { display: flex; flex: 1; min-width: 0px; margin-left: 6px; margin-right: 8px;
-         overflow-x: auto; }
+#workspaces, #tasks { display: flex; height: 100%; align-items: center;
+                     overflow-x: auto; overflow-y: hidden; }
+#workspaces { max-width: 35%; flex-shrink: 0; }
+#tasks { flex: 1; min-width: 0px; margin-left: 6px; margin-right: 8px; }
+scrollbarhorizontal { height: 6px; }
+scrollbarhorizontal slidertrack { height: 6px; background-color: #20242b; }
+scrollbarhorizontal sliderbar { height: 6px; min-width: 20px; background-color: #66758a; }
+scrollbarhorizontal sliderbar:hover { background-color: #77b8ef; }
+scrollbarhorizontal sliderarrowdec, scrollbarhorizontal sliderarrowinc { width: 0px; }
 button { display: block; height: 26px; box-sizing: border-box; padding: 4px 8px;
          margin-right: 3px; border-width: 1px; border-color: #424955;
          background-color: #2d333d; color: #e8eaf0; white-space: nowrap;
