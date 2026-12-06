@@ -23,21 +23,38 @@ sub run ($self) {
     require Linux::Event::Loop;
     require Linux::Event::Kernel::Timer;
     require PXDE::Panel::X11;
-    my $desktop = PXDE::Panel::X11->new;
-    my $g = $desktop->geometry(edge => $self->{edge}, height => $self->{height});
-    my $ctx = RmlUi::open_window(title => 'PXDE Panel',
-        width => $g->{width}, height => $g->{height},
-        x => $g->{x}, y => $g->{y},
-        resizable => 0, borderless => 1, hidden => 1);
-    my ($loop, $frame, $clock);
+    require PXDE::X11::Client;
+    my ($dock, $ctx, $loop, $frame, $clock, $desktop);
+    my ($state, $view);
+    my $status = 'Connecting to desktop...';
+    my $closing = 0;
+    my $dirty = 0;
+    my $quit = 0;
+    local $SIG{INT} = local $SIG{TERM} = sub { $quit = 1 };
     my $ok = eval {
+        $dock = PXDE::Panel::X11->new;
+        my $g = $dock->geometry(edge => $self->{edge}, height => $self->{height});
+        $ctx = RmlUi::open_window(title => 'PXDE Panel',
+            width => $g->{width}, height => $g->{height},
+            x => $g->{x}, y => $g->{y},
+            resizable => 0, borderless => 1, hidden => 1);
         my $window = $ctx->window or die "No native RmlUi window\n";
         my $native = $window->native_handle;
         die "RmlUi did not provide an X11 window ID\n"
             unless $native->{platform} eq 'x11' && $native->{window};
-        $desktop->configure_dock($native->{window}, $g, $self->{reserve});
+        $dock->configure_dock($native->{window}, $g, $self->{reserve});
+        $dock->close;
+        # No direct XCB connection remains when the application loop starts.
         my $doc = $ctx->load_document_from_string(PXDE::Panel::View->document)
             or die "Cannot load panel document\n";
+        $view = PXDE::Panel::View->new(document => $doc,
+            on_action => sub ($method, @args) {
+                return unless $desktop && $desktop->state eq 'ready';
+                # Stale window IDs and WM rejection are reported asynchronously.
+                eval { $desktop->$method(@args); 1 }
+                    or warn "Desktop request failed: $@";
+            });
+        $view->render(undef, $status);
         my $label = $doc->get_element_by_id('clock') or die "Missing clock element\n";
         my $last;
         my $update_clock = sub {
@@ -54,12 +71,27 @@ sub run ($self) {
         $ctx->render or die "RmlUi render failed\n";
 
         $loop = Linux::Event::Loop->new;
-        my $quit = 0;
-        local $SIG{INT} = local $SIG{TERM} = sub { $quit = 1 };
+        $desktop = PXDE::X11::Client->new(loop => $loop,
+            on_change => sub ($client, $snapshot) { $state = $snapshot; $dirty = 1 },
+            on_result => sub ($client, $result) {
+                warn "Desktop request $result->{id}: $result->{error}\n"
+                    if !$closing && $result->{status} ne 'sent';
+            },
+            on_error => sub ($client, $error) {
+                $state = undef;
+                $status = 'Desktop unavailable';
+                $dirty = 1;
+                warn $error unless $closing;
+            });
         # SDL's bundled backend has no pollable event fd at present.
         # Keep this temporary UI pump separate from widget timers.
         $frame = Linux::Event::Kernel::Timer->new(loop => $loop, every => 0.05,
             on_timer => sub ($timer) {
+                # Apply snapshots before accepting clicks, outside RmlUi callbacks.
+                if ($dirty) {
+                    $view->render($state, $status);
+                    $dirty = 0;
+                }
                 if ($quit || !$ctx->process_events(0)) {
                     $loop->stop;
                     return;
@@ -75,8 +107,21 @@ sub run ($self) {
     my $error = $@;
     $frame->cancel if $frame;
     $clock->cancel if $clock;
+    $closing = 1;
+    my $clean = eval {
+        $self->_close_desktop($desktop, $loop) if $desktop;
+        $dock->close if $dock;
+        1;
+    };
+    my $cleanup_error = $@;
     RmlUi::shutdown();
     die $error unless $ok;
+    die $cleanup_error unless $clean;
     return;
+}
+# Keep driving the loop after close: the client owns timeout escalation and reaping.
+sub _close_desktop ($self, $desktop, $loop) {
+    $desktop->close;
+    $loop->run_for(0.05) until $desktop->is_reaped;
 }
 1;
