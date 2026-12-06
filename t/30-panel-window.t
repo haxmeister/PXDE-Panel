@@ -3,6 +3,8 @@ use Test::More;
 use Time::HiRes qw(time sleep);
 use File::Temp qw(tempfile);
 use POSIX qw(WNOHANG);
+use MIME::Base64 qw(encode_base64);
+use PXDE::Panel::View;
 BEGIN {
     plan skip_all => 'Set PXDE_PANEL_TEST_WINDOW=1 for the SDL/OpenGL lifecycle test'
         unless $ENV{PXDE_PANEL_TEST_WINDOW};
@@ -92,4 +94,39 @@ for my $failure (0, 1) {
     }
 }
 $x->close;
+
+# Exercise the real native renderer and delegated task click on an image.
+local $ENV{SDL_VIDEO_DRIVER} = 'x11';
+my $ctx = RmlUi::open_window(title => 'Panel icon test', width => 800, height => 36, hidden => 1);
+my $doc = $ctx->load_document_from_string(PXDE::Panel::View->document);
+my @actions;
+my $view = PXDE::Panel::View->new(document => $doc,
+    on_action => sub (@args) { push @actions, \@args },
+    register_image => sub (@args) { RmlUi::set_image_rgba(@args) },
+    remove_image => sub ($name) { RmlUi::remove_image($name) });
+my $desktop = { managed => 1, current_workspace => 0, workspace_count => 1,
+    workspace_names => ['Main'], windows => [{
+        xid => 42, workspace => 0, title => 'Icon test',
+        icon => { width => 16, height => 16,
+            rgba_base64 => encode_base64(pack('C4', 200, 100, 0, 128) x 256, '') },
+    }] };
+$view->render($desktop);
+$doc->show;
+ok $ctx->update, 'layout real icon';
+my $image = $doc->get_element_by_id('task-42')->child(0);
+is $image->tag_name, 'img', 'task has native image element';
+is_deeply [$image->client_size], [16, 16], 'task image dimensions';
+ok $ctx->render, 'render icon texture';
+$image->dispatch_event('click', { button => 0 });
+is_deeply $actions[-1], ['activate_window', 42], 'click on icon activates task';
+$desktop->{windows}[0]{icon}{rgba_base64} = encode_base64(pack('C4', 0, 255, 0, 255) x 256, '');
+$view->render($desktop);
+ok $ctx->update && $ctx->render, 'replace icon in reused slot';
+delete $desktop->{windows}[0]{icon};
+$view->render($desktop);
+ok $ctx->update && $ctx->render, 'render fallback after icon removal';
+ok !RmlUi::remove_image('panel-icon-0'), 'view released retired image';
+$doc->close;
+$ctx->update;
+RmlUi::shutdown();
 done_testing;
