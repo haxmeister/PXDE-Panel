@@ -1,9 +1,61 @@
-name: Unit tests
-on: [push, pull_request]
+name: Panel tests
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
 jobs:
   unit:
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        perl: ['5.36', '5.40', '5.44']
     steps:
       - uses: actions/checkout@v4
-      - run: perl -V:version
+      - uses: shogo82148/actions-setup-perl@v1
+        with:
+          perl-version: ${{ matrix.perl }}
+          multi-thread: true
       - run: prove -lv t
+  native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shogo82148/actions-setup-perl@v1
+        with:
+          perl-version: '5.44'
+          multi-thread: true
+      - name: Install native dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential cmake pkg-config libssl-dev libxcb1 \
+            libfreetype6-dev libgl1-mesa-dev libgl1-mesa-dri xvfb xauth \
+            libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev \
+            libxfixes-dev libxss-dev libxtst-dev libxkbcommon-dev libxrender-dev \
+            libasound2-dev libudev-dev
+      - name: Install pinned PXDE stack and RmlUi
+        env:
+          MAKEFLAGS: -j2
+        run: |
+          git clone https://github.com/haxmeister/perl-linux-event.git /tmp/linux-event
+          git -C /tmp/linux-event checkout 2d729e0e1032c2267a2a55ed15a1a71d3e5a8dd8
+          (cd /tmp/linux-event && perl Makefile.PL && make && make install)
+          git clone https://github.com/haxmeister/perl-PXDE-XCB.git /tmp/pxde-xcb
+          git -C /tmp/pxde-xcb checkout 90ebd254e19a19483e8a9113e71ff23b23b8740b
+          (cd /tmp/pxde-xcb && perl Makefile.PL && make && make install)
+          git clone https://github.com/haxmeister/perl-PXDE-X11.git /tmp/pxde-x11
+          git -C /tmp/pxde-x11 checkout e2bcbf3873722ab02e7da67eb60109680efcadf3
+          (cd /tmp/pxde-x11 && perl Makefile.PL && make && make install)
+          cpanm --notest Alien::FreeType Alien::RmlUi Alien::SDL3::Native
+          git clone https://github.com/haxmeister/perl-RmlUi.git /tmp/rmlui
+          git -C /tmp/rmlui checkout c155f69
+          (cd /tmp/rmlui && perl Makefile.PL && make && make test && make install)
+      - name: Run native DOM, X11 worker and graphical lifecycle tests
+        env:
+          PXDE_PANEL_REQUIRE_NATIVE: '1'
+          PXDE_PANEL_REQUIRE_XVFB: '1'
+          PXDE_PANEL_TEST_WINDOW: '1'
+        run: |
+          perl Makefile.PL
+          make
+          make test

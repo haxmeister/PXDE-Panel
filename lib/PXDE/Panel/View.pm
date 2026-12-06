@@ -1,6 +1,111 @@
 package PXDE::Panel::View;
 use v5.36;
 use POSIX qw(strftime);
+use Scalar::Util qw(weaken);
+
+sub new ($class, %arg) {
+    my $self = bless { doc => $arg{document}, on_action => $arg{on_action},
+        markup => {}, state => undef }, $class;
+    my $weak = $self;
+    weaken($weak);
+    # Delegate to permanent containers so replacing buttons never adds listeners.
+    for my $slot (qw(tasks workspaces)) {
+        $self->{doc}->get_element_by_id($slot)->add_event_listener(click => sub ($event) {
+            return unless $weak;
+            my $button = $event->{parameters}{button};
+            return if defined($button) && $button != 0;
+            my $element = $event->{target};
+            while ($element) {
+                my $id = $element->id;
+                last if $id eq $slot;
+                if ($id =~ /\A(?:task|workspace)-[0-9]+\z/) {
+                    my @action = $weak->action($id);
+                    $weak->{on_action}->(@action) if @action;
+                    last;
+                }
+                $element = $element->parent_element;
+            }
+        });
+    }
+    return $self;
+}
+
+sub _escape ($text) {
+    $text =~ s/&/&amp;/g;
+    $text =~ s/</&lt;/g;
+    $text =~ s/>/&gt;/g;
+    $text =~ s/"/&quot;/g;
+    $text =~ s/'/&#39;/g;
+    # RmlUi data bindings use braces. Desktop titles must remain literal text.
+    $text =~ s/\{/&#123;/g;
+    $text =~ s/\}/&#125;/g;
+    return $text;
+}
+
+sub tasks ($class, $state) {
+    return () unless $state && $state->{managed};
+    return grep {
+        !$_->{skip_taskbar} &&
+        (!defined($_->{workspace}) || !defined($state->{current_workspace}) ||
+         $_->{workspace} == 0xffffffff || $_->{workspace} == $state->{current_workspace})
+    } $state->{windows}->@*;
+}
+
+sub render ($self, $state, $status = 'Connecting to desktop...') {
+    $self->{state} = $state;
+    my ($tasks, $workspaces) = ('', '');
+    if ($state && $state->{managed}) {
+        for my $w ($self->tasks($state)) {
+            my $class = 'task';
+            $class .= ' active' if ($state->{active_window} // 0) == $w->{xid};
+            $class .= ' hidden' if $w->{hidden};
+            my $title = length($w->{title} // '') ? $w->{title} : 'Untitled';
+            # Bound visible labels; the full title remains available as a tooltip.
+            my $label = length($title) > 48 ? substr($title, 0, 47) . "\x{2026}" : $title;
+            $tasks .= '<button id="task-' . $w->{xid} . '" class="' . $class .
+                '" title="' . _escape($title) . '">' . _escape($label) . '</button>';
+        }
+        for my $index (0 .. ($state->{workspace_count} // 0) - 1) {
+            my $name = $state->{workspace_names}[$index];
+            $name = '' unless defined $name;
+            my $label = length($name) ? $name : '' . ($index + 1);
+            $label = substr($label, 0, 15) . "\x{2026}" if length($label) > 16;
+            my $class = 'workspace';
+            $class .= ' active' if defined($state->{current_workspace}) &&
+                $index == $state->{current_workspace};
+            $workspaces .= '<button id="workspace-' . $index . '" class="' . $class .
+                '" title="' . _escape(length($name) ? $name : 'Workspace ' . ($index + 1)) .
+                '">' . _escape($label) . '</button>';
+        }
+    } else {
+        $tasks = '<span class="status">' . _escape($state ? 'No EWMH desktop available' : $status) . '</span>';
+    }
+    for my $pair ([tasks => $tasks], [workspaces => $workspaces]) {
+        my ($id, $rml) = @$pair;
+        next if defined($self->{markup}{$id}) && $self->{markup}{$id} eq $rml;
+        $self->{doc}->get_element_by_id($id)->set_inner_rml($rml);
+        $self->{markup}{$id} = $rml;
+    }
+}
+
+sub action ($self, $id) {
+    my $state = $self->{state};
+    return unless $state && $state->{managed};
+    if ($id =~ /\Atask-([0-9]+)\z/) {
+        my $xid = 0 + $1;
+        my ($w) = grep { $_->{xid} == $xid } $self->tasks($state);
+        return unless $w;
+        return (($state->{active_window} // 0) == $xid && !$w->{hidden}
+            ? 'minimize_window' : 'activate_window', $xid);
+    }
+    if ($id =~ /\Aworkspace-([0-9]+)\z/) {
+        my $index = 0 + $1;
+        return if $index >= ($state->{workspace_count} // 0);
+        return if defined($state->{current_workspace}) && $index == $state->{current_workspace};
+        return ('switch_workspace', $index);
+    }
+    return;
+}
 
 sub document ($class) {
     return <<'RML';
@@ -10,13 +115,25 @@ sub document ($class) {
 body { margin: 0; padding: 0; background-color: #20242b;
        color: #e8eaf0; font-size: 14px; width: 100%; height: 100%; }
 #bar { display: flex; width: 100%; height: 100%; align-items: center; }
-#brand { padding-left: 12px; font-weight: bold; color: #e8eaf0; }
-#center { flex: 1; }
-#clock { padding-right: 12px; }
+#brand { padding-left: 12px; padding-right: 8px; font-weight: bold; flex-shrink: 0; }
+#workspaces { display: flex; max-width: 35%; flex-shrink: 0; overflow-x: auto; }
+#tasks { display: flex; flex: 1; min-width: 0px; margin-left: 6px; margin-right: 8px;
+         overflow-x: auto; }
+button { display: block; height: 26px; box-sizing: border-box; padding: 4px 8px;
+         margin-right: 3px; border-width: 1px; border-color: #424955;
+         background-color: #2d333d; color: #e8eaf0; white-space: nowrap;
+         overflow: hidden; flex-shrink: 0; }
+button:hover { background-color: #414b5b; }
+button.active { background-color: #315b83; border-color: #77b8ef; }
+button.hidden { color: #a4adba; }
+.task { max-width: 240px; }
+.workspace { max-width: 160px; }
+.status { padding: 5px; color: #a4adba; white-space: nowrap; }
+#clock { padding-right: 12px; flex-shrink: 0; }
 </style>
 </head>
 <body>
-<div id="bar"><span id="brand">PXDE</span><div id="center"></div><span id="clock"></span></div>
+<div id="bar"><span id="brand">PXDE</span><div id="workspaces"></div><div id="tasks"></div><span id="clock"></span></div>
 </body>
 </rml>
 RML

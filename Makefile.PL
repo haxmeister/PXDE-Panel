@@ -9,9 +9,10 @@ WriteMakefile(
     MIN_PERL_VERSION => '5.036',
     EXE_FILES => ['bin/pxde-panel'],
     PREREQ_PM => {
-        'Linux::Event' => '0.117',
+        'Linux::Event' => '0.120',
         'RmlUi' => '0.04',
-        'X11::Protocol' => '0.56',
+        'PXDE::XCB' => '0.001',
+        'PXDE::X11' => '0.001',
     },
     TEST_REQUIRES => { 'Test::More' => 0 },
     META_MERGE => { resources => { repository => {
