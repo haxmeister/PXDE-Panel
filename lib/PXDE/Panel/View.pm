@@ -2,10 +2,12 @@ package PXDE::Panel::View;
 use v5.36;
 use POSIX qw(strftime);
 use Scalar::Util qw(weaken);
+use MIME::Base64 qw(decode_base64 encode_base64);
 
 sub new ($class, %arg) {
     my $self = bless { doc => $arg{document}, on_action => $arg{on_action},
-        markup => {}, state => undef }, $class;
+        markup => {}, state => undef, images => {},
+        register_image => $arg{register_image}, remove_image => $arg{remove_image} }, $class;
     my $weak = $self;
     weaken($weak);
     # Delegate to permanent containers so replacing buttons never adds listeners.
@@ -51,9 +53,78 @@ sub tasks ($class, $state) {
     } $state->{windows}->@*;
 }
 
+# The worker sends small, straight-alpha RGBA images. Treat IPC data as
+# data, not markup. A fixed pool of source names bounds RmlUi metadata.
+sub _icon_data ($icon) {
+    return unless ref($icon) eq 'HASH';
+    my ($w, $h, $b64) = @$icon{qw(width height rgba_base64)};
+    return if grep { !defined($_) || ref($_) } ($w, $h, $b64);
+    return unless $w =~ /\A(?:[1-9]|1[0-9]|2[0-4])\z/ &&
+        $h =~ /\A(?:[1-9]|1[0-9]|2[0-4])\z/;
+    my $len = 4 * $w * $h;
+    return unless length($b64) == 4 * int(($len + 2) / 3);
+    my $bytes = decode_base64($b64);
+    return unless length($bytes) == $len && encode_base64($bytes, '') eq $b64;
+    return ($w, $h, $bytes);
+}
+
+sub _sync_icons ($self, $state) {
+    my (%needed, %window_keys, @order, %next, %used);
+    return ({}, []) unless $self->{register_image} && $self->{remove_image};
+    if ($state && $state->{managed}) {
+        for my $window ($state->{windows}->@*) {
+            next if $window->{skip_taskbar};
+            my ($w, $h, $bytes) = _icon_data($window->{icon});
+            next unless defined $bytes;
+            my $key = pack('CC', $w, $h) . $bytes;
+            unless (exists $needed{$key}) {
+                next if @order >= 512;
+                push @order, $key;
+                $needed{$key} = [$w, $h, $bytes];
+            }
+            $window_keys{$window->{xid}} = $key;
+        }
+    }
+    my $old = $self->{images};
+    # Preserve shared images even on another workspace or after title changes.
+    for my $key (@order) {
+        next unless exists $old->{$key};
+        $next{$key} = $old->{$key};
+        $used{$old->{$key}{slot}} = 1;
+    }
+    my @free = grep { !$used{$_} } 0 .. 511;
+    for my $key (@order) {
+        next if exists $next{$key};
+        last unless @free;
+        my $slot = shift @free;
+        my ($w, $h, $bytes) = $needed{$key}->@*;
+        next unless $self->{register_image}->("panel-icon-$slot", $w, $h, $bytes);
+        $next{$key} = { slot => $slot, width => $w, height => $h };
+        $used{$slot} = 1;
+    }
+    my @retired = map { "panel-icon-$_->{slot}" }
+        grep { !$used{$_->{slot}} } values %$old;
+    $self->{images} = \%next;
+    my %windows = map { $_ => $next{$window_keys{$_}} } keys %window_keys;
+    return (\%windows, \@retired);
+}
+
+sub _icon_markup ($image) {
+    return '<span class="task-fallback"></span>' unless $image;
+    my ($w, $h) = @$image{qw(width height)};
+    my $edge = $w > $h ? $w : $h;
+    if ($edge > 16) {
+        $w = int($w * 16 / $edge) || 1;
+        $h = int($h * 16 / $edge) || 1;
+    }
+    return '<img class="task-icon" src="?rmlui-image:panel-icon-' . $image->{slot} .
+        '" style="width:' . $w . 'px;height:' . $h . 'px;"/>';
+}
+
 sub render ($self, $state, $status = 'Connecting to desktop...') {
     $self->{state} = $state;
     my ($tasks, $workspaces) = ('', '');
+    my ($icons, $retired) = $self->_sync_icons($state);
     if ($state && $state->{managed}) {
         for my $w ($self->tasks($state)) {
             my $class = 'task';
@@ -63,7 +134,8 @@ sub render ($self, $state, $status = 'Connecting to desktop...') {
             # Bound visible labels; the full title remains available as a tooltip.
             my $label = length($title) > 48 ? substr($title, 0, 47) . "\x{2026}" : $title;
             $tasks .= '<button id="task-' . $w->{xid} . '" class="' . $class .
-                '" title="' . _escape($title) . '">' . _escape($label) . '</button>';
+                '" title="' . _escape($title) . '">' . _icon_markup($icons->{$w->{xid}}) .
+                _escape($label) . '</button>';
         }
         for my $index (0 .. ($state->{workspace_count} // 0) - 1) {
             my $name = $state->{workspace_names}[$index];
@@ -86,6 +158,8 @@ sub render ($self, $state, $status = 'Connecting to desktop...') {
         $self->{doc}->get_element_by_id($id)->set_inner_rml($rml);
         $self->{markup}{$id} = $rml;
     }
+    # Remove only after the old DOM references have been replaced.
+    $self->{remove_image}->($_) for @$retired;
 }
 
 sub action ($self, $id) {
@@ -133,6 +207,8 @@ button:hover { background-color: #414b5b; }
 button.active { background-color: #315b83; border-color: #77b8ef; }
 button.hidden { color: #a4adba; }
 .task { max-width: 240px; }
+.task-icon, .task-fallback { display: inline-block; vertical-align: middle; margin-right: 5px; }
+.task-fallback { width: 12px; height: 10px; border: 1px #8191a7; background-color: #465368; }
 .workspace { max-width: 160px; }
 .status { padding: 5px; color: #a4adba; white-space: nowrap; }
 #clock { padding-right: 12px; flex-shrink: 0; }
