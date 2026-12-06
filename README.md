@@ -5,13 +5,14 @@ This is a development prototype.
 
 ## Install and try
 
-Requires Perl 5.36+, an X11 session, Linux::Event 0.120+, RmlUi 0.04+
-(with its SDL3/OpenGL backend), PXDE::XCB 0.001+ and PXDE::X11 0.001+.
-Install PXDE::XCB and PXDE::X11 from their main branches if they are not
-available on CPAN yet:
+Requires Perl 5.36+, an X11 session, Linux::Event 0.120+, RmlUi 0.05+
+(with its SDL3/OpenGL backend), PXDE::XCB 0.001+ and PXDE::X11 0.002+.
+Install the required library versions from their main branches if they are
+not available on CPAN yet:
 
 - https://github.com/haxmeister/perl-PXDE-XCB
 - https://github.com/haxmeister/perl-PXDE-X11
+- https://github.com/haxmeister/perl-RmlUi
 
 ```sh
 cpanm --installdeps .
@@ -27,6 +28,16 @@ screen-space reservation enabled. Choose a free edge in XFCE4; use
 --no-reserve for the first test or while another panel occupies that edge.
 
     perl -Ilib bin/pxde-panel --edge top --height 36
+
+## Application icons
+
+Task buttons show the application's EWMH icon when available. The X11 worker
+validates icon properties, selects a small image, and caches it until the
+window changes its icon or disappears. The panel shares identical images,
+keeps images across workspace changes, and reuses a bounded pool of native
+image slots without writing temporary image files. Missing or invalid icons
+use a small generic indicator. Icon-theme and legacy pixmap lookup remain
+future work.
 
 ## Taskbar and workspaces
 
@@ -104,5 +115,6 @@ EWMH desktop checks protocol behavior; it does not replace XFWM4 testing.
    panel's edge. Repeat on the opposite edge.
 8. Stop with Ctrl+C. Confirm the panel, reservation and X11 worker disappear.
 
-The original dock was verified under XFCE4. The taskbar, workspace switcher
-and replacement XCB dock setup need this live acceptance pass.
+The dock, taskbar, workspace switcher and application icons have been
+verified on the maintainer's XFCE4 desktop. Repeat this acceptance test
+when changing the native desktop or panel integration.

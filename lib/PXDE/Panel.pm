@@ -19,11 +19,14 @@ sub run ($self) {
     # SDL must create an X11 window, including in a mixed session.
     local $ENV{SDL_VIDEO_DRIVER} = 'x11';
     require RmlUi;
-    RmlUi->VERSION('0.04');
+    RmlUi->VERSION('0.05');
+    die "RmlUi with in-memory image support is required\n"
+        unless RmlUi->can('set_image_rgba') && RmlUi->can('remove_image');
     require Linux::Event::Loop;
     require Linux::Event::Kernel::Timer;
     require PXDE::Panel::X11;
     require PXDE::X11::Client;
+    PXDE::X11::Client->VERSION('0.002');
     my ($dock, $ctx, $loop, $frame, $clock, $desktop);
     my ($state, $view);
     my $status = 'Connecting to desktop...';
@@ -48,6 +51,8 @@ sub run ($self) {
         my $doc = $ctx->load_document_from_string(PXDE::Panel::View->document)
             or die "Cannot load panel document\n";
         $view = PXDE::Panel::View->new(document => $doc,
+            register_image => sub (@args) { RmlUi::set_image_rgba(@args) },
+            remove_image => sub ($name) { RmlUi::remove_image($name) },
             on_action => sub ($method, @args) {
                 return unless $desktop && $desktop->state eq 'ready';
                 # Stale window IDs and WM rejection are reported asynchronously.

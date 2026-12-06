@@ -10,9 +10,9 @@ WriteMakefile(
     EXE_FILES => ['bin/pxde-panel'],
     PREREQ_PM => {
         'Linux::Event' => '0.120',
-        'RmlUi' => '0.04',
+        'RmlUi' => '0.05',
         'PXDE::XCB' => '0.001',
-        'PXDE::X11' => '0.001',
+        'PXDE::X11' => '0.002',
     },
     TEST_REQUIRES => { 'Test::More' => 0 },
     META_MERGE => { resources => { repository => {
