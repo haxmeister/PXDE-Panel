@@ -5,9 +5,9 @@ use PXDE::Panel::View;
 use File::Basename qw(dirname);
 use File::Spec;
 BEGIN {
-    eval { require RmlUi; RmlUi->VERSION('0.04'); 1 } or do {
+    eval { require RmlUi; RmlUi->VERSION('0.05'); 1 } or do {
         die $@ if $ENV{PXDE_PANEL_REQUIRE_NATIVE};
-        plan skip_all => 'RmlUi 0.04 needed for native DOM tests';
+        plan skip_all => 'RmlUi 0.05 needed for native DOM tests';
     };
 }
 {
