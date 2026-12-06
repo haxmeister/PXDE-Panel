@@ -44,12 +44,12 @@ jobs:
           git -C /tmp/pxde-xcb checkout 90ebd254e19a19483e8a9113e71ff23b23b8740b
           (cd /tmp/pxde-xcb && perl Makefile.PL && make && make install)
           git clone https://github.com/haxmeister/perl-PXDE-X11.git /tmp/pxde-x11
-          git -C /tmp/pxde-x11 checkout e2bcbf3873722ab02e7da67eb60109680efcadf3
+          git -C /tmp/pxde-x11 checkout e6c81724a983d5ad34e9b7aa34b93078c004d66d
           (cd /tmp/pxde-x11 && perl Makefile.PL && make && make install)
           cpanm --notest Alien::FreeType Alien::RmlUi Alien::SDL3::Native
           git clone https://github.com/haxmeister/perl-RmlUi.git /tmp/rmlui
-          git -C /tmp/rmlui checkout c155f693df4f1783de2aa0804fc14ceb3dfefcc6
-          (cd /tmp/rmlui && perl Makefile.PL && make && make test && make install)
+          git -C /tmp/rmlui checkout a8c8810ec672d6c5a090c8ecabaf09ccde877092
+          (cd /tmp/rmlui && perl Makefile.PL && make && RMLUI_TEST_WINDOW=1 LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a make test && make install)
       - name: Run native DOM, X11 worker and graphical lifecycle tests
         env:
           PXDE_PANEL_REQUIRE_NATIVE: '1'
