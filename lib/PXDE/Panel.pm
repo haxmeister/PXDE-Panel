@@ -137,3 +137,69 @@ sub _close_desktop ($self, $desktop, $loop) {
     $loop->run_for(0.05) until $desktop->is_reaped;
 }
 1;
+
+__END__
+
+=head1 NAME
+
+PXDE::Panel - X11 desktop panel for PXDE
+
+=head1 SYNOPSIS
+
+    use PXDE::Panel;
+
+    PXDE::Panel->new(
+        edge    => 'bottom',
+        height  => 36,
+        reserve => 1,
+        service => 1,
+    )->run;
+
+=head1 DESCRIPTION
+
+The panel shows open application windows, workspaces, application icons
+and a clock. Click a task to switch to its window, minimize it, or bring
+it back. Click a workspace name to switch workspaces.
+
+You need Linux, X11, Perl 5.36 or newer, Linux::Event, RmlUi,
+PXDE::XCB and PXDE::X11. The shared service mode also needs PXDE::Service.
+
+=head1 METHODS
+
+=head2 new(%options)
+
+Make a panel without opening its window. C<edge> is C<top> or C<bottom>
+(default C<bottom>). C<height> is the height in pixels (default 36).
+Set C<reserve> to 0 to leave the desktop's usable area unchanged.
+It defaults to 1, which asks the window manager to reserve space.
+
+Set C<service> to 1 to use the running shared PXDE service instead of
+a private X11 worker. The default is 0.
+
+=head2 run
+
+Open the panel and run its event loop until it closes. The call returns
+after cleanup. It may throw an error if startup or rendering fails.
+Use Ctrl+C or SIGTERM to close the panel. Service mode leaves the shared
+service running.
+
+=head1 COMMAND LINE
+
+    pxde-panel --service
+    pxde-panel --edge top --height 36 --no-reserve
+
+Use C<--help> to see the available options. When testing inside another
+desktop, choose a free edge and use C<--no-reserve> first.
+
+=head1 LIMITS
+
+The panel spans one X root screen. It does not yet provide a system tray,
+launcher button, settings editor or live screen resizing. If the service
+fails, desktop controls are disabled and the clock remains visible.
+Restart the panel to reconnect.
+
+=head1 LICENSE
+
+MIT. See the LICENSE file.
+
+=cut

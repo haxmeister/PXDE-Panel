@@ -1,7 +1,7 @@
 # PXDE Panel
 
 A Perl desktop panel for Linux and X11. PXDE is being developed under XFCE4/XFWM4.
-This is a development prototype.
+This is the first release of the PXDE panel.
 
 ## Install and try
 
@@ -116,7 +116,8 @@ EWMH desktop checks protocol behavior; it does not replace XFWM4 testing.
 8. Stop with Ctrl+C. Confirm the panel, reservation and X11 worker disappear.
 
 The dock, taskbar, workspace switcher and application icons have been
-verified on the maintainer's XFCE4 desktop. Repeat this acceptance test
+verified on the maintainer's XFCE4 desktop. The service-backed panel also
+works in an independent PXDE session inside Xephyr. Repeat this acceptance test
 when changing the native desktop or panel integration.
 
 ## Use the shared desktop service
@@ -127,7 +128,7 @@ Start PXDE::Service with X11 enabled, then run the panel:
 perl -Mblib bin/pxde-panel --service --edge top --no-reserve
 ```
 
-Install PXDE::Service 0.001 from its development branch first.
+Install PXDE::Service 0.001 or newer first.
 The panel uses the service for taskbar state, workspace changes, icons
 and window controls. It does not start a private X11 worker in this mode.
 It still uses its own brief XCB connection to set up its dock window.

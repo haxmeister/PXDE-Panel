@@ -5,6 +5,7 @@ WriteMakefile(
     NAME => 'PXDE::Panel',
     VERSION_FROM => 'lib/PXDE/Panel.pm',
     ABSTRACT => 'X11 desktop panel for PXDE',
+    AUTHOR => 'Joshua S. Day',
     LICENSE => 'mit',
     MIN_PERL_VERSION => '5.036',
     EXE_FILES => ['bin/pxde-panel'],
@@ -20,5 +21,5 @@ WriteMakefile(
         type => 'git',
         url => 'https://github.com/haxmeister/PXDE-Panel.git',
         web => 'https://github.com/haxmeister/PXDE-Panel',
-    } } },
+    }, bugtracker => { web => 'https://github.com/haxmeister/PXDE-Panel/issues' } } },
 );
