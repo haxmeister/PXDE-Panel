@@ -7,8 +7,8 @@ use PXDE::Panel::View;
 our $VERSION = '0.01';
 
 sub new ($class, %arg) {
-    my %opt = (edge => 'bottom', height => 36, reserve => 1, %arg);
-    croak 'Unknown panel option' if grep { !/\A(?:edge|height|reserve)\z/ } keys %opt;
+    my %opt = (edge => 'bottom', height => 36, reserve => 1, service => 0, %arg);
+    croak 'Unknown panel option' if grep { !/\A(?:edge|height|reserve|service)\z/ } keys %opt;
     croak 'Edge must be top or bottom' unless $opt{edge} eq 'top' || $opt{edge} eq 'bottom';
     croak 'Height must be a positive integer' unless $opt{height} =~ /\A[1-9][0-9]*\z/;
     return bless \%opt, $class;
@@ -25,8 +25,15 @@ sub run ($self) {
     require Linux::Event::Loop;
     require Linux::Event::Kernel::Timer;
     require PXDE::Panel::X11;
-    require PXDE::X11::Client;
-    PXDE::X11::Client->VERSION('0.002');
+    my $desktop_class;
+    if ($self->{service}) {
+        require PXDE::Panel::Remote;
+        $desktop_class='PXDE::Panel::Remote';
+    } else {
+        require PXDE::X11::Client;
+        PXDE::X11::Client->VERSION('0.002');
+        $desktop_class='PXDE::X11::Client';
+    }
     my ($dock, $ctx, $loop, $frame, $clock, $desktop);
     my ($state, $view);
     my $status = 'Connecting to desktop...';
@@ -76,7 +83,7 @@ sub run ($self) {
         $ctx->render or die "RmlUi render failed\n";
 
         $loop = Linux::Event::Loop->new;
-        $desktop = PXDE::X11::Client->new(loop => $loop,
+        $desktop = $desktop_class->new(loop => $loop,
             on_change => sub ($client, $snapshot) { $state = $snapshot; $dirty = 1 },
             on_result => sub ($client, $result) {
                 warn "Desktop request $result->{id}: $result->{error}\n"

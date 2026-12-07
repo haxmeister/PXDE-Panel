@@ -118,3 +118,21 @@ EWMH desktop checks protocol behavior; it does not replace XFWM4 testing.
 The dock, taskbar, workspace switcher and application icons have been
 verified on the maintainer's XFCE4 desktop. Repeat this acceptance test
 when changing the native desktop or panel integration.
+
+## Use the shared desktop service
+
+Start PXDE::Service with X11 enabled, then run the panel:
+
+```sh
+perl -Mblib bin/pxde-panel --service --edge top --no-reserve
+```
+
+Install PXDE::Service 0.001 from its development branch first.
+The panel uses the service for taskbar state, workspace changes, icons
+and window controls. It does not start a private X11 worker in this mode.
+It still uses its own brief XCB connection to set up its dock window.
+
+Closing the panel leaves the service and its worker running. If the
+service goes away, the clock stays visible and desktop controls clear.
+Restart the panel to reconnect. Without --service the panel uses its
+original private worker.

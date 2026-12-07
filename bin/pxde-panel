@@ -8,11 +8,12 @@ GetOptions(
     'edge=s' => \$options{edge},
     'height=i' => \$options{height},
     'reserve!' => \$options{reserve},
+    'service!' => \$options{service},
     'help' => \my $help,
 ) or die "Invalid options; see --help\n";
 die "Unexpected arguments; see --help\n" if @ARGV;
 if ($help) {
-    say 'Usage: pxde-panel [--edge top|bottom] [--height PIXELS] [--no-reserve]';
+    say 'Usage: pxde-panel [--edge top|bottom] [--height PIXELS] [--no-reserve] [--service]';
     exit 0;
 }
 PXDE::Panel->new(%options)->run;
