@@ -87,6 +87,8 @@ for my $failure (0, 1) {
     my $output = do { local $/; <$log> };
     # RmlUi reports successful bundled-font loads at info level on stderr.
     $output =~ s/^Loaded font face 'LatoLatin' \[[^\n]+\] from '[^\n]+LatoLatin-[^\n]+\.ttf'\.\n//mg;
+    # SVG support also reports successful initialization at info level.
+    $output =~ s/^SVG plugin initialised\.\r?\n//mg;
     if ($failure) { is $output, "Intentional render failure\n", 'original graphical error survives cleanup' }
     else {
         diag $output if length($output // '');
