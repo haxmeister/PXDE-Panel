@@ -75,8 +75,15 @@ sub run ($self) {
         $dock->configure_dock($native->{window}, $g, $self->{reserve});
         $dock->close;
         # No direct XCB connection remains when the application loop starts.
-        my $doc = $ctx->load_document_from_string(PXDE::Panel::View->document(launcher => $self->{launcher}, session_menu => $self->{session_menu}))
+        my $path = PXDE::Panel::View->document_path;
+        my $doc = $ctx->load_document_from_string(
+            PXDE::Panel::View->document(path => $path, launcher => $self->{launcher}, session_menu => $self->{session_menu}), $path)
             or die "Cannot load panel document\n";
+        my @required = (qw(tasks workspaces clock),
+            ($self->{launcher} ? 'launcher' : ()), ($self->{session_menu} ? 'session' : ()));
+        for my $id (@required) {
+            die "Panel theme is missing #$id\n" unless $doc->get_element_by_id($id);
+        }
         $view = PXDE::Panel::View->new(document => $doc,
             register_image => sub (@args) { RmlUi::set_image_rgba(@args) },
             remove_image => sub ($name) { RmlUi::remove_image($name) },

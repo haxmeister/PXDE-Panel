@@ -1,6 +1,9 @@
 package PXDE::Panel::View;
 use v5.36;
 use POSIX qw(strftime);
+use File::Basename qw(dirname);
+use File::Spec;
+use Encode qw(decode FB_CROAK);
 use Scalar::Util qw(weaken);
 use MIME::Base64 qw(decode_base64 encode_base64);
 
@@ -191,47 +194,50 @@ sub action ($self, $id) {
     return;
 }
 
+sub document_path ($class, $component = 'panel') {
+    die "Unknown panel theme component\n" unless $component eq 'panel' || $component eq 'session-menu';
+    my $dir = File::Spec->catdir(dirname(__FILE__), 'assets');
+    if (defined(my $root = $ENV{PXDE_THEME_DIR})) {
+        die "PXDE_THEME_DIR must be an absolute directory\n"
+            unless File::Spec->file_name_is_absolute($root) && -d $root;
+        my $override = File::Spec->catdir($root, $component);
+        $dir = $override if -e $override || -l $override;
+    }
+    for my $ext (qw(rml rcss)) {
+        my $path = File::Spec->catfile($dir, "$component.$ext");
+        die "Missing $component theme file: $path\n" unless -f $path && -r _;
+    }
+    return File::Spec->rel2abs(File::Spec->catfile($dir, "$component.rml"));
+}
+
+sub _read_theme ($path) {
+    open my $fh, '<:raw', $path or die "Cannot open $path: $!\n";
+    my $bytes = '';
+    while (1) {
+        my $n = read($fh, my $part, 65536);
+        die "Cannot read $path: $!\n" unless defined $n;
+        last unless $n;
+        $bytes .= $part;
+        die "Theme file exceeds 1 MiB: $path\n" if length($bytes) > 1048576;
+    }
+    close $fh or die "Cannot close $path: $!\n";
+    return decode('UTF-8', $bytes, FB_CROAK);
+}
+
 sub document ($class, %opt) {
-    my $rml = <<'RML';
-<rml>
-<head>
-<style>
-body { margin: 0; padding: 0; background-color: #20242b;
-       color: #e8eaf0; font-size: 14px; width: 100%; height: 100%; }
-#bar { display: flex; width: 100%; height: 100%; align-items: center; }
-#launcher { margin-left: 6px; }
-#brand { padding-left: 12px; padding-right: 8px; font-weight: bold; flex-shrink: 0; }
-#workspaces, #tasks { display: flex; height: 100%; align-items: center;
-                     overflow-x: auto; overflow-y: hidden; }
-#workspaces { max-width: 35%; flex-shrink: 0; }
-#tasks { flex: 1; min-width: 0px; margin-left: 6px; margin-right: 8px; }
-scrollbarhorizontal { height: 6px; }
-scrollbarhorizontal slidertrack { height: 6px; background-color: #20242b; }
-scrollbarhorizontal sliderbar { height: 6px; min-width: 20px; background-color: #66758a; }
-scrollbarhorizontal sliderbar:hover { background-color: #77b8ef; }
-scrollbarhorizontal sliderarrowdec, scrollbarhorizontal sliderarrowinc { width: 0px; }
-button { display: block; height: 26px; box-sizing: border-box; padding: 4px 8px;
-         margin-right: 3px; border-width: 1px; border-color: #424955;
-         background-color: #2d333d; color: #e8eaf0; white-space: nowrap;
-         overflow: hidden; flex-shrink: 0; }
-button:hover { background-color: #414b5b; }
-button.active { background-color: #315b83; border-color: #77b8ef; }
-button.hidden { color: #a4adba; }
-.task { max-width: 240px; }
-.task-icon, .task-fallback { display: inline-block; vertical-align: middle; margin-right: 5px; }
-.task-fallback { width: 12px; height: 10px; border-width: 1px; border-color: #8191a7; background-color: #465368; }
-.workspace { max-width: 160px; }
-.status { padding: 5px; color: #a4adba; white-space: nowrap; }
-#clock { padding-right: 12px; flex-shrink: 0; }
-</style>
-</head>
-<body>
-<div id="bar"><span id="brand">PXDE</span><div id="workspaces"></div><div id="tasks"></div><span id="clock"></span></div>
-</body>
-</rml>
-RML
-    $rml =~ s{<span id="brand">PXDE</span>}{<button id="launcher">Applications</button>} if $opt{launcher};
-    $rml =~ s{<span id="clock"></span>}{<span id="clock"></span><button id="session">Session</button>} if $opt{session_menu};
+    my $path = $opt{path} // $class->document_path;
+    my $rml = _read_theme($path);
+    my $css = _read_theme(File::Spec->catfile(dirname($path), 'panel.rcss'));
+    die "RCSS must not contain a closing style tag\n" if $css =~ m{</style}i;
+    for my $marker (qw(PXDE_STYLE PXDE_LAUNCHER PXDE_SESSION)) {
+        my $count = () = $rml =~ /<!-- \Q$marker\E -->/g;
+        die "panel.rml must contain exactly one $marker marker\n" unless $count == 1;
+    }
+    $rml =~ s/<!-- PXDE_STYLE -->/<style type="text\/rcss">$css<\/style>/;
+    my $brand = $opt{launcher} ? '<button id="launcher">Applications</button>' : '<span id="brand">PXDE</span>';
+    my $session = $opt{session_menu} ? '<button id="session">Session</button>' : '';
+    $rml =~ s/<!-- PXDE_LAUNCHER -->/$brand/;
+    $rml =~ s/<!-- PXDE_SESSION -->/$session/;
     return $rml;
 }
 

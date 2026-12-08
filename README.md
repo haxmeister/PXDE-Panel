@@ -160,3 +160,22 @@ The panel does not power off the machine or log out XFCE. Install PXDE::Session
 Use --no-session-menu to disable it. For an isolated test session started
 with pxde-session --run --control, add --session-menu to the panel command.
 Use a separate private XDG_RUNTIME_DIR for that test, never the live desktop's.
+
+## Match the desktop theme
+
+Set PXDE_THEME_DIR to the absolute path of a PXDE theme before starting
+the panel. The panel reads panel/panel.rml and panel/panel.rcss in that
+folder. The session menu reads session-menu/session-menu.rml and
+session-menu/session-menu.rcss. A missing component folder uses the
+bundled files; an incomplete component folder is an error. Copy the
+files from lib/PXDE/Panel/assets to get started.
+
+Keep the PXDE_STYLE, PXDE_LAUNCHER and PXDE_SESSION comment markers in
+panel.rml. Move the markers to change where the controls appear.
+Keep IDs tasks, workspaces and clock. The panel fills those elements
+with current tasks, workspace buttons and the time. Style task,
+workspace, active, hidden, task-icon and task-fallback classes in RCSS.
+The session menu needs IDs cancel, logout and status. Keep its
+stylesheet link. Restart the panel to load changes. The embedded app
+launcher uses the same PXDE_THEME_DIR when the theme-aware launcher
+library is installed. These files are for trusted local themes.

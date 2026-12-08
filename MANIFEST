@@ -14,9 +14,14 @@ lib/PXDE/Panel/Remote.pm
 lib/PXDE/Panel/SessionMenu.pm
 lib/PXDE/Panel/View.pm
 lib/PXDE/Panel/X11.pm
+lib/PXDE/Panel/assets/panel.rcss
+lib/PXDE/Panel/assets/panel.rml
+lib/PXDE/Panel/assets/session-menu.rcss
+lib/PXDE/Panel/assets/session-menu.rml
 t/01-geometry.t
 t/02-panel.t
 t/03-view.t
+t/04-theme.t
 t/10-native-view.t
 t/20-desktop.t
 t/30-panel-window.t

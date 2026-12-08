@@ -2,6 +2,7 @@ package PXDE::Panel::SessionMenu;
 use v5.36;
 use Scalar::Util qw(weaken);
 use RmlUi 0.06;
+use PXDE::Panel::View;
 use RmlUi::Input qw(KI_ESCAPE);
 
 sub new ($class, %args) {
@@ -21,21 +22,11 @@ sub _create ($self) {
     $self->{context} = $ctx;
     my $ok = eval {
         $self->{configure}->($ctx->window) if $self->{configure};
-        my $doc = $ctx->load_document_from_string(<<'RML') or die "Cannot load session menu\n";
-<rml><head><style>
-body { background-color: #20242b; color: #e8eaf0; font-size: 14px; margin: 0; padding: 14px; }
-h2 { font-size: 18px; margin-bottom: 10px; }
-p { margin-bottom: 10px; }
-button { display: inline-block; padding: 6px 12px; margin-right: 8px; background-color: #343b46; color: #e8eaf0; border-width: 1px; border-color: #66758a; }
-button:hover { background-color: #414b5b; }
-#status { color: #edb5a3; font-size: 12px; margin-top: 8px; }
-</style></head><body>
-<h2>Log out of PXDE?</h2>
-<p>Save your work before ending this session.</p>
-<button id="cancel">Cancel</button><button id="logout">Log out</button>
-<div id="status"></div>
-</body></rml>
-RML
+        my $doc = $ctx->load_document(PXDE::Panel::View->document_path('session-menu'))
+            or die "Cannot load session menu\n";
+        for my $id (qw(cancel logout status)) {
+            die "Session menu theme is missing #$id\n" unless $doc->get_element_by_id($id);
+        }
         $self->{doc} = $doc;
         my $weak = $self; weaken($weak);
         for my $action (qw(cancel logout)) {

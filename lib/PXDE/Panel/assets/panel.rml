@@ -1,0 +1,8 @@
+<rml>
+<head>
+<!-- PXDE_STYLE -->
+</head>
+<body>
+<div id="bar"><!-- PXDE_LAUNCHER --><div id="workspaces"></div><div id="tasks"></div><span id="clock"></span><!-- PXDE_SESSION --></div>
+</body>
+</rml>

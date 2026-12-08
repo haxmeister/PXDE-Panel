@@ -1,0 +1,6 @@
+<rml><head><link type="text/rcss" href="session-menu.rcss"/></head><body>
+<h2>Log out of PXDE?</h2>
+<p>Save your work before ending this session.</p>
+<button id="cancel">Cancel</button><button id="logout">Log out</button>
+<div id="status"></div>
+</body></rml>
