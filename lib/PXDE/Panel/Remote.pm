@@ -11,6 +11,8 @@ sub new ($class,%args) {
         die "$name must be a code reference\n" unless ref($cb{$name}) eq 'CODE';
     }
     die "Unknown option: $_\n" for keys %args;
+    require PXDE::Service;
+    PXDE::Service->VERSION('0.002');
     require PXDE::Service::Client;
     my $self=bless {state=>'starting',generation=>0,loading=>0,%cb},$class;
     my $weak=$self; weaken($weak);

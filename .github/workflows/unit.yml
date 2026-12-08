@@ -38,7 +38,7 @@ jobs:
           MAKEFLAGS: -j2
         run: |
           git clone https://github.com/haxmeister/perl-linux-event.git /tmp/linux-event
-          git -C /tmp/linux-event checkout v.121
+          git -C /tmp/linux-event checkout 2d93428bab4bc625ec40a1d8e48a3c83002b0521
           (cd /tmp/linux-event && perl Makefile.PL && make && make install)
           git clone https://github.com/haxmeister/perl-PXDE-XCB.git /tmp/pxde-xcb
           git -C /tmp/pxde-xcb checkout 1463e0745d4c19d6f5d1d45a58def3beeb303ba0
@@ -53,7 +53,7 @@ jobs:
           git -C /tmp/icon-theme checkout 81aab2464f0e26889eb85c82269e348cd3afa5bd
           (cd /tmp/icon-theme && perl Makefile.PL && make && make install)
           git clone https://github.com/haxmeister/perl-PXDE-Service.git /tmp/pxde-service
-          git -C /tmp/pxde-service checkout 80597b6ea7c5171fac54d61d2714f7f5694ce4a2
+          git -C /tmp/pxde-service checkout 886385d3677341e220811e235ffcbbe05a164c99
           (cd /tmp/pxde-service && perl Makefile.PL && make && make install)
           cpanm --notest Alien::FreeType Alien::RmlUi Alien::SDL3::Native
           git clone https://github.com/haxmeister/perl-RmlUi.git /tmp/rmlui

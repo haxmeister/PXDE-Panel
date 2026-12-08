@@ -1,11 +1,10 @@
 # PXDE Panel
 
 A Perl desktop panel for Linux and X11. PXDE is being developed under XFCE4/XFWM4.
-This is the first release of the PXDE panel.
 
 ## Install and try
 
-Requires Perl 5.36+, an X11 session, Linux::Event 0.120+, RmlUi 0.06+
+Requires Perl 5.36+, an X11 session, Linux::Event 0.122+, RmlUi 0.06+
 (with its SDL3/OpenGL backend), PXDE::XCB 0.001+ and PXDE::X11 0.002+.
 Install the required library versions from their main branches if they are
 not available on CPAN yet:
@@ -116,7 +115,9 @@ EWMH desktop checks protocol behavior; it does not replace XFWM4 testing.
 6. Try many windows, long titles, Unicode and titles containing <, > and &.
 7. Restart with reservation enabled. A maximized window should respect the
    panel's edge. Repeat on the opposite edge.
-8. Stop with Ctrl+C. Confirm the panel, reservation and X11 worker disappear.
+8. Stop with Ctrl+C. Confirm the panel, its popup windows and reservation
+   disappear. In private-worker mode, the worker also stops. In service
+   mode, the service and its worker keep running.
 
 The dock, taskbar, workspace switcher and application icons have been
 verified on the maintainer's XFCE4 desktop. The service-backed panel also
@@ -131,7 +132,7 @@ Start PXDE::Service with X11 enabled, then run the panel:
 perl -Mblib bin/pxde-panel --service --edge top --no-reserve
 ```
 
-Install PXDE::Service 0.001 and PXDE::Launcher 0.001 or newer first.
+Install PXDE::Service 0.002 and PXDE::Launcher 0.001 or newer first.
 Service mode now includes an Applications button. Click it to open or hide
 the launcher. Escape and a successful launch hide it. The panel keeps the
 window and app data loaded for quick reopening. A window-manager close

@@ -1,5 +1,15 @@
 Revision history for PXDE-Panel
 
+0.02  2026-12-07
+    - Add the Applications button and a service-backed launcher window.
+    - Share one SDL event pump across panel, launcher and session menu.
+    - Add a PXDE session logout menu with confirmation and error reporting.
+    - Handle SIGINT and SIGTERM through Linux::Event before SDL starts.
+    - Close all panel-owned windows on normal shutdown or graphical failure.
+    - Require Linux::Event 0.122, and PXDE::Service 0.002 in service mode
+      so closing the panel does not kill the shared service.
+    - Test real launcher and session-menu windows and shared-service shutdown.
+
 0.01  2026-12-06
     - Initial X11 panel with taskbar, clock, workspace controls and dock reservation.
     - Display and cache native window icons.

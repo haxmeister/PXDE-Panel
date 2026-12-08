@@ -5,7 +5,7 @@ use POSIX qw(SIGINT SIGTERM);
 use PXDE::Panel::Geometry;
 use PXDE::Panel::View;
 
-our $VERSION = '0.01';
+our $VERSION = '0.02';
 
 sub new ($class, %arg) {
     my %opt = (edge => 'bottom', height => 36, reserve => 1, service => 0, %arg);
@@ -27,6 +27,8 @@ sub run ($self) {
     RmlUi->VERSION('0.06');
     die "RmlUi with in-memory image support is required\n"
         unless RmlUi->can('set_image_rgba') && RmlUi->can('remove_image');
+    require Linux::Event;
+    Linux::Event->VERSION('0.122');
     require Linux::Event::Loop;
     require Linux::Event::Kernel::Timer;
     require Linux::Event::Kernel::Signal;
@@ -229,8 +231,8 @@ The panel shows open application windows, workspaces, application icons
 and a clock. Click a task to switch to its window, minimize it, or bring
 it back. Click a workspace name to switch workspaces.
 
-You need Linux, X11, Perl 5.36 or newer, Linux::Event, RmlUi,
-PXDE::XCB and PXDE::X11. The shared service mode also needs PXDE::Service.
+You need Linux, X11, Perl 5.36 or newer, Linux::Event 0.122 or newer, RmlUi 0.06 or newer,
+PXDE::XCB and PXDE::X11. The shared service mode also needs PXDE::Service 0.002 or newer.
 Install PXDE::Launcher to use the Applications button in service mode.
 
 =head1 METHODS
