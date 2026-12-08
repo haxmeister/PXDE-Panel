@@ -9,7 +9,7 @@ use MIME::Base64 qw(decode_base64 encode_base64);
 
 sub new ($class, %arg) {
     my $self = bless { doc => $arg{document}, on_action => $arg{on_action},
-        markup => {}, state => undef, images => {},
+        markup => {}, state => undef, images => $arg{images} // {},
         register_image => $arg{register_image}, remove_image => $arg{remove_image} }, $class;
     my $weak = $self;
     weaken($weak);
@@ -211,6 +211,7 @@ sub document_path ($class, $component = 'panel') {
 }
 
 sub _read_theme ($path) {
+    die "Missing theme file: $path\n" unless -f $path;
     open my $fh, '<:raw', $path or die "Cannot open $path: $!\n";
     my $bytes = '';
     while (1) {
@@ -224,6 +225,23 @@ sub _read_theme ($path) {
     return decode('UTF-8', $bytes, FB_CROAK);
 }
 
+sub _svg ($dir, $name) {
+    die "SVG include must be a local .svg filename\n" unless $name =~ /\A[A-Za-z0-9_-][A-Za-z0-9_.-]*\.svg\z/;
+    my $svg = _read_theme(File::Spec->catfile($dir, $name));
+    $svg =~ s/\A\s*<\?xml[^?]*\?>\s*//;
+    die "Invalid SVG include: $name\n" unless $svg =~ /\A\s*<svg\b[\s\S]*<\/svg>\s*\z/;
+    return $svg;
+}
+sub session_source ($class, $path) {
+    my $dir = dirname($path);
+    my $rml = _read_theme($path);
+    my $css = _read_theme(File::Spec->catfile($dir, 'session-menu.rcss'));
+    die "RCSS must not contain a closing style tag\n" if $css =~ m{</style}i;
+    my $n = $rml =~ s{<link type="text/rcss" href="session-menu\.rcss"\s*/>}{<style type="text/rcss">$css</style>}g;
+    die "session-menu.rml needs one session-menu.rcss stylesheet link\n" unless $n == 1;
+    $rml =~ s{<!-- PXDE_SVG ([^<>]+) -->}{_svg($dir, $1)}ge;
+    return $rml;
+}
 sub document ($class, %opt) {
     my $path = $opt{path} // $class->document_path;
     my $rml = _read_theme($path);
@@ -238,6 +256,7 @@ sub document ($class, %opt) {
     my $session = $opt{session_menu} ? '<button id="session">Session</button>' : '';
     $rml =~ s/<!-- PXDE_LAUNCHER -->/$brand/;
     $rml =~ s/<!-- PXDE_SESSION -->/$session/;
+    $rml =~ s{<!-- PXDE_SVG ([^<>]+) -->}{_svg(dirname($path), $1)}ge;
     return $rml;
 }
 

@@ -2,6 +2,8 @@ package PXDE::Panel;
 use v5.36;
 use Carp qw(croak);
 use POSIX qw(SIGINT SIGTERM);
+use File::Basename qw(dirname);
+use Time::HiRes qw(clock_gettime CLOCK_MONOTONIC);
 use PXDE::Panel::Geometry;
 use PXDE::Panel::View;
 
@@ -44,7 +46,8 @@ sub run ($self) {
     }
     require PXDE::Panel::Launcher if $self->{launcher};
     require PXDE::Panel::SessionMenu if $self->{session_menu};
-    my ($dock, $ctx, $loop, $frame, $clock, $desktop, $launcher, $session_menu, $signal);
+    my ($dock, $ctx, $loop, $frame, $clock, $desktop, $launcher, $session_menu, $signal, $theme_monitor);
+    my ($panel_due, $menu_due);
     my $toggle_session = 0;
     my $toggle_launcher = 0;
     my ($state, $view);
@@ -76,15 +79,23 @@ sub run ($self) {
         $dock->close;
         # No direct XCB connection remains when the application loop starts.
         my $path = PXDE::Panel::View->document_path;
-        my $doc = $ctx->load_document_from_string(
-            PXDE::Panel::View->document(path => $path, launcher => $self->{launcher}, session_menu => $self->{session_menu}), $path)
-            or die "Cannot load panel document\n";
-        my @required = (qw(tasks workspaces clock),
-            ($self->{launcher} ? 'launcher' : ()), ($self->{session_menu} ? 'session' : ()));
-        for my $id (@required) {
-            die "Panel theme is missing #$id\n" unless $doc->get_element_by_id($id);
-        }
-        $view = PXDE::Panel::View->new(document => $doc,
+        my $load_document = sub {
+            my $doc = $ctx->load_document_from_string(
+                PXDE::Panel::View->document(path => $path, launcher => $self->{launcher}, session_menu => $self->{session_menu}), $path)
+                or die "Cannot load panel document\n";
+            my $ok = eval {
+                my @required = (qw(tasks workspaces clock),
+                    ($self->{launcher} ? 'launcher' : ()), ($self->{session_menu} ? 'session' : ()));
+                for my $id (@required) {
+                    die "Panel theme is missing #$id\n" unless $doc->get_element_by_id($id);
+                }
+                1;
+            };
+            unless ($ok) { my $error = $@; $doc->close; die $error }
+            return $doc;
+        };
+        my $doc = $load_document->();
+        my %view_args = (
             register_image => sub (@args) { RmlUi::set_image_rgba(@args) },
             remove_image => sub ($name) { RmlUi::remove_image($name) },
             on_session => $self->{session_menu} ? sub { ++$toggle_session } : undef,
@@ -95,13 +106,13 @@ sub run ($self) {
                 eval { $desktop->$method(@args); 1 }
                     or warn "Desktop request failed: $@";
             });
+        $view = PXDE::Panel::View->new(document => $doc, %view_args);
         $view->render(undef, $status);
-        my $label = $doc->get_element_by_id('clock') or die "Missing clock element\n";
         my $last;
         my $update_clock = sub {
             my $text = PXDE::Panel::View->clock_text;
             if (!defined($last) || $last ne $text) {
-                $label->set_inner_rml($text);
+                $doc->get_element_by_id('clock')->set_inner_rml($text);
                 $last = $text;
             }
         };
@@ -149,10 +160,63 @@ sub run ($self) {
                     $x11->close;
                 });
         }
+        # Only custom-theme sessions watch the files; never poll the filesystem.
+        if (defined $ENV{PXDE_THEME_DIR}) {
+            require Linux::Event::Kernel::Inotify;
+            $theme_monitor = Linux::Event::Kernel::Inotify->new(loop => $loop,
+                on_overflow => sub {
+                    $panel_due = clock_gettime(CLOCK_MONOTONIC) + 0.1;
+                    $menu_due = $panel_due if $session_menu;
+                });
+            my $watch_component = sub ($component, $file, $mark) {
+                my $changed = sub ($event) {
+                    my $name = $event->name // '';
+                    $mark->() if $name eq "$component.rml" || $name eq "$component.rcss"
+                        || $name =~ /\A[A-Za-z0-9_.-]+\.svg\z/;
+                };
+                $theme_monitor->watch(dirname($file), only_dir => 1,
+                    on_close_write => $changed, on_moved_to => $changed,
+                    on_delete => $changed, on_moved_from => $changed);
+            };
+            $watch_component->('panel', $path, sub { $panel_due = clock_gettime(CLOCK_MONOTONIC) + 0.1 });
+            if ($session_menu) {
+                $watch_component->('session-menu', PXDE::Panel::View->document_path('session-menu'),
+                    sub { $menu_due = clock_gettime(CLOCK_MONOTONIC) + 0.1 });
+            }
+        }
+        my $reload_panel = sub {
+            my ($candidate, $next_view);
+            my $ok = eval {
+                $candidate = $load_document->();
+                # The existing image pool belongs to the panel context.
+                # Reuse it with the exact snapshot already rendered by the old view.
+                $next_view = PXDE::Panel::View->new(document => $candidate, %view_args,
+                    images => $view->{images});
+                $next_view->render($view->{state}, $status);
+                $candidate->get_element_by_id('clock')->set_inner_rml(PXDE::Panel::View->clock_text);
+                $candidate->show;
+                $ctx->update or die "Panel theme update failed\n";
+                1;
+            };
+            unless ($ok) {
+                my $error = $@;
+                $candidate->close if $candidate;
+                warn "Panel theme reload failed: $error";
+                return;
+            }
+            $doc->close;
+            ($doc, $view) = ($candidate, $next_view);
+            undef $last;
+            return;
+        };
         # One SDL event pump handles both native windows. Keep the existing
         # frame timer for this checkpoint; no extra event loop or thread.
         $frame = Linux::Event::Kernel::Timer->new(loop => $loop, every => 0.05,
             on_timer => sub ($timer) {
+                if (defined $panel_due && clock_gettime(CLOCK_MONOTONIC) >= $panel_due) {
+                    undef $panel_due;
+                    $reload_panel->();
+                }
                 # Apply snapshots before accepting clicks, outside RmlUi callbacks.
                 if ($dirty) {
                     $view->render($state, $status);
@@ -173,6 +237,10 @@ sub run ($self) {
                 }
                 if ($session_menu) {
                     $session_menu->tick;
+                    if (defined $menu_due && clock_gettime(CLOCK_MONOTONIC) >= $menu_due) {
+                        undef $menu_due;
+                        eval { $session_menu->reload_theme; 1 } or warn "Session menu theme reload failed: $@";
+                    }
                     if ($toggle_session % 2) {
                         $launcher->ui->hide if $launcher && $launcher->ui && $launcher->ui->window->is_visible;
                         $session_menu->toggle;
@@ -194,6 +262,7 @@ sub run ($self) {
     my @cleanup_errors;
     for my $cleanup (
         sub { $frame->cancel if $frame },
+        sub { $theme_monitor->close if $theme_monitor },
         sub { $clock->cancel if $clock },
         sub { $session_menu->close if $session_menu },
         sub { $launcher->close if $launcher },

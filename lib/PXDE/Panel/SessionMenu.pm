@@ -22,12 +22,21 @@ sub _create ($self) {
     $self->{context} = $ctx;
     my $ok = eval {
         $self->{configure}->($ctx->window) if $self->{configure};
-        my $doc = $ctx->load_document(PXDE::Panel::View->document_path('session-menu'))
-            or die "Cannot load session menu\n";
+        $self->{doc} = $self->_load_theme($ctx);
+        $self->{doc}->show;
+        1;
+    };
+    unless ($ok) { my $error = $@; $self->close; die $error }
+    return $ctx;
+}
+sub _load_theme ($self, $ctx) {
+    my $path = PXDE::Panel::View->document_path('session-menu');
+    my $doc = $ctx->load_document_from_string(PXDE::Panel::View->session_source($path), $path)
+        or die "Cannot load session menu\n";
+    my $ok = eval {
         for my $id (qw(cancel logout status)) {
             die "Session menu theme is missing #$id\n" unless $doc->get_element_by_id($id);
         }
-        $self->{doc} = $doc;
         my $weak = $self; weaken($weak);
         for my $action (qw(cancel logout)) {
             $doc->get_element_by_id($action)->add_event_listener(click => sub ($event) {
@@ -38,11 +47,31 @@ sub _create ($self) {
         $doc->add_event_listener(keydown => sub ($event) {
             $weak->{action} = 'cancel' if $weak && ($event->{parameters}{key_identifier} // 0) == KI_ESCAPE;
         },1);
-        $doc->show;
         1;
     };
-    unless ($ok) { my $error = $@; $self->close; die $error }
-    return $ctx;
+    unless ($ok) { my $error = $@; $doc->close; die $error }
+    return $doc;
+}
+sub reload_theme ($self) {
+    my $ctx = $self->{context} or return;
+    my $old = $self->{doc};
+    my $candidate;
+    my $ok = eval {
+        $candidate = $self->_load_theme($ctx);
+        $candidate->get_element_by_id('status')->set_inner_rml($old->get_element_by_id('status')->get_inner_rml);
+        $candidate->show;
+        $ctx->update or die "Session menu theme update failed\n";
+        1;
+    };
+    unless ($ok) {
+        my $error = $@;
+        $candidate->close if $candidate;
+        die $error;
+    }
+    $old->close;
+    $self->{doc} = $candidate;
+    $candidate->get_element_by_id('cancel')->focus if $self->is_visible;
+    return 1;
 }
 sub context ($self) { $self->{context} }
 sub is_visible ($self) { $self->{context} && $self->{context}->window->is_visible }

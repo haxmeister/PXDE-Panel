@@ -29,6 +29,12 @@ $menu->toggle;
 ok $menu->is_visible,'confirmation visible';
 is_deeply [$menu->context->dimensions], [300,160], 'caller dimensions override defaults without duplicate options';
 is $sent,0,'opening does not log out';
+my $old_doc = $menu->{doc};
+my $old_xid = $menu->context->window->native_handle->{window};
+ok $menu->reload_theme, 'replace session menu document';
+is $menu->context->window->native_handle->{window}, $old_xid, 'native window unchanged';
+ok $menu->is_visible, 'dialog remains visible after reload';
+ok !$old_doc->is_valid, 'old document handle invalidated';
 # Test by dispatching on the dialog document owned by the menu.
 $menu->{doc}->get_element_by_id('cancel')->dispatch_event('click',{button=>0});
 $menu->tick;

@@ -60,7 +60,7 @@ jobs:
           git -C /tmp/rmlui checkout 9b08ee1d2a51da7d029a6cf1dce996c49182ee7b
           (cd /tmp/rmlui && perl Makefile.PL && make && RMLUI_TEST_WINDOW=1 LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a make test && make install)
           git clone https://github.com/haxmeister/perl-PXDE-Launcher.git /tmp/pxde-launcher
-          git -C /tmp/pxde-launcher checkout 82fc9669ac9a99fbb3efde1df75f0f1a611ddc9f
+          git -C /tmp/pxde-launcher checkout 43de234c113194b29fd7ee1a6071fb71439989d1
           (cd /tmp/pxde-launcher && perl Makefile.PL && make && make install)
           git clone https://github.com/haxmeister/perl-PXDE-Session.git /tmp/pxde-session
           git -C /tmp/pxde-session checkout 29230e4a92daac41a516493d78285e49d48260cb

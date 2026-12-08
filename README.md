@@ -176,6 +176,9 @@ Keep IDs tasks, workspaces and clock. The panel fills those elements
 with current tasks, workspace buttons and the time. Style task,
 workspace, active, hidden, task-icon and task-fallback classes in RCSS.
 The session menu needs IDs cancel, logout and status. Keep its
-stylesheet link. Restart the panel to load changes. The embedded app
+stylesheet link. Save the RML or RCSS files to reload them when PXDE_THEME_DIR is set.
+A failed document load keeps the old layout. To include editable SVG art,
+put a comment such as <!-- PXDE_SVG art.svg --> in the RML and keep the
+SVG file in that component folder. The embedded app
 launcher uses the same PXDE_THEME_DIR when the theme-aware launcher
 library is installed. These files are for trusted local themes.
