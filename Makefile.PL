@@ -13,7 +13,7 @@ WriteMakefile(
         'Linux::Event' => '0.122',
         'RmlUi' => '0.06',
         'PXDE::XCB' => '0.001',
-        'PXDE::X11' => '0.002',
+        'PXDE::X11' => '0.005',
     },
     TEST_REQUIRES => { 'Test::More' => 0 },
     META_MERGE => { 'meta-spec' => {version => 2},

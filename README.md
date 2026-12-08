@@ -5,7 +5,7 @@ A Perl desktop panel for Linux and X11. PXDE is being developed under XFCE4/XFWM
 ## Install and try
 
 Requires Perl 5.36+, an X11 session, Linux::Event 0.122+, RmlUi 0.06+
-(with its SDL3/OpenGL backend), PXDE::XCB 0.001+ and PXDE::X11 0.002+.
+(with its SDL3/OpenGL backend), PXDE::XCB 0.001+ and PXDE::X11 0.005+.
 Install the required library versions from their main branches if they are
 not available on CPAN yet:
 

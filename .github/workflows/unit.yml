@@ -44,7 +44,7 @@ jobs:
           git -C /tmp/pxde-xcb checkout 1463e0745d4c19d6f5d1d45a58def3beeb303ba0
           (cd /tmp/pxde-xcb && perl Makefile.PL && make && make install)
           git clone https://github.com/haxmeister/perl-PXDE-X11.git /tmp/pxde-x11
-          git -C /tmp/pxde-x11 checkout 6a5f53efcfb7ff8fadc3abec10e51700db9667ac
+          git -C /tmp/pxde-x11 checkout 6d704c67b8849ffd63cc5193c930af9eeab65633
           (cd /tmp/pxde-x11 && perl Makefile.PL && make && make install)
           git clone https://github.com/haxmeister/perl-PXDE-DesktopEntry.git /tmp/desktop-entry
           git -C /tmp/desktop-entry checkout c8822fc825cb66882e60acd031f9bd978e5e3ae4

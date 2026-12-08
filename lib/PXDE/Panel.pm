@@ -39,7 +39,7 @@ sub run ($self) {
         $desktop_class='PXDE::Panel::Remote';
     } else {
         require PXDE::X11::Client;
-        PXDE::X11::Client->VERSION('0.002');
+        PXDE::X11::Client->VERSION('0.005');
         $desktop_class='PXDE::X11::Client';
     }
     require PXDE::Panel::Launcher if $self->{launcher};
@@ -232,7 +232,7 @@ and a clock. Click a task to switch to its window, minimize it, or bring
 it back. Click a workspace name to switch workspaces.
 
 You need Linux, X11, Perl 5.36 or newer, Linux::Event 0.122 or newer, RmlUi 0.06 or newer,
-PXDE::XCB and PXDE::X11. The shared service mode also needs PXDE::Service 0.002 or newer.
+PXDE::XCB and PXDE::X11 0.005 or newer. The shared service mode also needs PXDE::Service 0.002 or newer.
 Install PXDE::Launcher to use the Applications button in service mode.
 
 =head1 METHODS

@@ -8,6 +8,7 @@ Revision history for PXDE-Panel
     - Close all panel-owned windows on normal shutdown or graphical failure.
     - Require Linux::Event 0.122, and PXDE::Service 0.002 in service mode
       so closing the panel does not kill the shared service.
+    - Require PXDE::X11 0.005 for quiet private-worker disconnects.
     - Test real launcher and session-menu windows and shared-service shutdown.
 
 0.01  2026-12-06
