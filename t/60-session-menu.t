@@ -1,0 +1,56 @@
+use v5.36;
+use Test::More;
+BEGIN {
+    plan skip_all => 'Set PXDE_PANEL_TEST_WINDOW=1 for session menu tests' unless $ENV{PXDE_PANEL_TEST_WINDOW};
+    require PXDE::Panel::SessionMenu;
+    require PXDE::Panel::View;
+}
+use lib 't/lib';
+use PanelTestServer;
+my $xvfb = PanelTestServer->start;
+local $ENV{DISPLAY} = $xvfb->display;
+local $ENV{SDL_VIDEO_DRIVER} = 'x11';
+local $ENV{LIBGL_ALWAYS_SOFTWARE} = 1;
+my $ctx = RmlUi::open_window(title=>'Panel',width=>640,height=>36);
+my $doc = $ctx->load_document_from_string(PXDE::Panel::View->document(session_menu=>1));
+my $clicks = 0;
+my $view = PXDE::Panel::View->new(document=>$doc,on_action=>sub {},on_session=>sub {++$clicks});
+$doc->show;
+$ctx->update;
+my ($sent,$fail) = (0,0);
+my $menu = PXDE::Panel::SessionMenu->new(on_logout=>sub { die "Test failure\n" if $fail; ++$sent });
+ok !$menu->is_visible, 'dialog starts hidden';
+$doc->get_element_by_id('session')->dispatch_event('click',{button=>0});
+is $clicks,1,'button requests session menu';
+$menu->toggle;
+ok $menu->is_visible,'confirmation visible';
+is $sent,0,'opening does not log out';
+# Test by dispatching on the dialog document owned by the menu.
+$menu->{doc}->get_element_by_id('cancel')->dispatch_event('click',{button=>0});
+$menu->tick;
+ok !$menu->is_visible,'cancel hides';
+is $sent,0,'cancel does not log out';
+$menu->toggle;
+$menu->{doc}->get_element_by_id('logout')->dispatch_event('click',{button=>1});
+$menu->tick;
+is $sent,0,'secondary click ignored';
+$menu->{doc}->get_element_by_id('logout')->dispatch_event('click',{button=>0});
+is $sent,0,'request deferred until outside callback';
+$menu->tick;
+is $sent,1,'confirmed logout sends one request';
+ok !$menu->is_visible,'successful request hides dialog';
+$menu->toggle;
+$fail=1;
+$menu->{doc}->get_element_by_id('logout')->dispatch_event('click',{button=>0});
+{ local $SIG{__WARN__}=sub {}; $menu->tick }
+ok $menu->is_visible,'failed request leaves dialog open';
+like $menu->{doc}->get_element_by_id('status')->get_inner_rml,qr/Logout unavailable/,'failure visible';
+is $sent,1,'failed request not counted';
+$menu->context->_test_push_event('close');
+RmlUi::pump_events(256);
+$menu->tick;
+ok !$menu->context,'WM close disposes dialog';
+ok $ctx->is_valid,'panel survives';
+$menu->close;
+$ctx->window->close;
+done_testing;

@@ -144,3 +144,15 @@ Closing the panel leaves the service and its worker running. If the
 service goes away, the clock stays visible and desktop controls clear.
 Restart the panel to reconnect. Without --service the panel uses its
 original private worker.
+
+## Session menu
+
+In a PXDE login session, the panel shows a Session button next to the
+clock. Choose it to open a logout confirmation. Cancel or Escape dismisses
+the dialog. Confirming sends a request to PXDE::Session; the session manager
+owns shutdown. Save your work first: logout does not ask apps to save files.
+The panel does not power off the machine or log out XFCE. Install PXDE::Session
+0.001 or newer. If the session socket is absent, the dialog reports failure.
+Use --no-session-menu to disable it. For an isolated test session started
+with pxde-session --run --control, add --session-menu to the panel command.
+Use a separate private XDG_RUNTIME_DIR for that test, never the live desktop's.

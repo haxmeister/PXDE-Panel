@@ -9,8 +9,10 @@ our $VERSION = '0.01';
 sub new ($class, %arg) {
     my %opt = (edge => 'bottom', height => 36, reserve => 1, service => 0, %arg);
     $opt{launcher} //= $opt{service};
+    $opt{session_menu} //= $opt{service} && grep { $_ eq 'PXDE' } split /:/, ($ENV{XDG_CURRENT_DESKTOP} // '');
+    croak 'The session menu requires service mode' if $opt{session_menu} && !$opt{service};
     croak 'The launcher requires service mode' if $opt{launcher} && !$opt{service};
-    croak 'Unknown panel option' if grep { !/\A(?:edge|height|reserve|service|launcher)\z/ } keys %opt;
+    croak 'Unknown panel option' if grep { !/\A(?:edge|height|reserve|service|launcher|session_menu)\z/ } keys %opt;
     croak 'Edge must be top or bottom' unless $opt{edge} eq 'top' || $opt{edge} eq 'bottom';
     croak 'Height must be a positive integer' unless $opt{height} =~ /\A[1-9][0-9]*\z/;
     return bless \%opt, $class;
@@ -37,7 +39,9 @@ sub run ($self) {
         $desktop_class='PXDE::X11::Client';
     }
     require PXDE::Panel::Launcher if $self->{launcher};
-    my ($dock, $ctx, $loop, $frame, $clock, $desktop, $launcher);
+    require PXDE::Panel::SessionMenu if $self->{session_menu};
+    my ($dock, $ctx, $loop, $frame, $clock, $desktop, $launcher, $session_menu);
+    my $toggle_session = 0;
     my $toggle_launcher = 0;
     my ($state, $view);
     my $status = 'Connecting to desktop...';
@@ -59,11 +63,12 @@ sub run ($self) {
         $dock->configure_dock($native->{window}, $g, $self->{reserve});
         $dock->close;
         # No direct XCB connection remains when the application loop starts.
-        my $doc = $ctx->load_document_from_string(PXDE::Panel::View->document(launcher => $self->{launcher}))
+        my $doc = $ctx->load_document_from_string(PXDE::Panel::View->document(launcher => $self->{launcher}, session_menu => $self->{session_menu}))
             or die "Cannot load panel document\n";
         $view = PXDE::Panel::View->new(document => $doc,
             register_image => sub (@args) { RmlUi::set_image_rgba(@args) },
             remove_image => sub ($name) { RmlUi::remove_image($name) },
+            on_session => $self->{session_menu} ? sub { ++$toggle_session } : undef,
             on_launcher => $self->{launcher} ? sub { ++$toggle_launcher } : undef,
             on_action => sub ($method, @args) {
                 return unless $desktop && $desktop->state eq 'ready';
@@ -114,6 +119,18 @@ sub run ($self) {
                     $x11->close;
                 });
         }
+        if ($self->{session_menu}) {
+            my $available = $g->{screen_height} - $g->{height};
+            my $h = $available < 176 ? $available : 176;
+            my $w = $g->{width} < 320 ? $g->{width} : 320;
+            my $y = $self->{edge} eq 'bottom' ? $g->{y} - $h : $g->{height};
+            $session_menu = PXDE::Panel::SessionMenu->new(width=>$w,height=>$h,
+                x=>$g->{width}-$w,y=>$y,configure=>sub ($window) {
+                    my $x11 = PXDE::Panel::X11->new;
+                    $x11->configure_launcher($window->native_handle->{window});
+                    $x11->close;
+                });
+        }
         # One SDL event pump handles both native windows. Keep the existing
         # frame timer for this checkpoint; no extra event loop or thread.
         $frame = Linux::Event::Kernel::Timer->new(loop => $loop, every => 0.05,
@@ -130,8 +147,19 @@ sub run ($self) {
                 }
                 if ($launcher) {
                     $launcher->tick;
-                    $launcher->toggle if $toggle_launcher % 2;
+                    if ($toggle_launcher % 2) {
+                        $session_menu->hide if $session_menu;
+                        $launcher->toggle;
+                    }
                     $toggle_launcher = 0;
+                }
+                if ($session_menu) {
+                    $session_menu->tick;
+                    if ($toggle_session % 2) {
+                        $launcher->ui->hide if $launcher && $launcher->ui && $launcher->ui->window->is_visible;
+                        $session_menu->toggle;
+                    }
+                    $toggle_session = 0;
                 }
                 $ctx->update or die "RmlUi update failed\n";
                 $ctx->render or die "RmlUi render failed\n";
@@ -146,6 +174,7 @@ sub run ($self) {
     $clock->cancel if $clock;
     $closing = 1;
     my $clean = eval {
+        $session_menu->close if $session_menu;
         $launcher->close if $launcher;
         $self->_close_desktop($desktop, $loop) if $desktop;
         $dock->close if $dock;
@@ -205,6 +234,12 @@ a private X11 worker. The default is 0. Service mode also enables the
 Applications button by default. Set C<launcher> to 0 to hide the button
 and skip the extra window. The launcher shares the panel's event loop;
 it uses the shared service to find and start apps.
+
+C<session_menu> enables a Session button and logout confirmation. By
+default it is enabled only in service mode with PXDE in
+XDG_CURRENT_DESKTOP. Set it to 0 to disable it, or to 1 for an isolated
+PXDE test session. Logout requires PXDE::Session and its private control
+socket. Save your work before logging out.
 
 =head2 run
 

@@ -29,6 +29,11 @@ sub new ($class, %arg) {
             }
         });
     }
+    if (my $cb = $arg{on_session}) {
+        $self->{doc}->get_element_by_id('session')->add_event_listener(click => sub ($event) {
+            $cb->() unless ($event->{parameters}{button} // 0) != 0;
+        });
+    }
     if (my $cb = $arg{on_launcher}) {
         $self->{doc}->get_element_by_id('launcher')->add_event_listener(click => sub ($event) {
             $cb->() unless ($event->{parameters}{button} // 0) != 0;
@@ -226,6 +231,7 @@ button.hidden { color: #a4adba; }
 </rml>
 RML
     $rml =~ s{<span id="brand">PXDE</span>}{<button id="launcher">Applications</button>} if $opt{launcher};
+    $rml =~ s{<span id="clock"></span>}{<span id="clock"></span><button id="session">Session</button>} if $opt{session_menu};
     return $rml;
 }
 

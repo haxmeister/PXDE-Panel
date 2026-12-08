@@ -11,6 +11,7 @@ lib/PXDE/Panel.pm
 lib/PXDE/Panel/Geometry.pm
 lib/PXDE/Panel/Launcher.pm
 lib/PXDE/Panel/Remote.pm
+lib/PXDE/Panel/SessionMenu.pm
 lib/PXDE/Panel/View.pm
 lib/PXDE/Panel/X11.pm
 t/01-geometry.t
@@ -21,4 +22,5 @@ t/20-desktop.t
 t/30-panel-window.t
 t/40-service.t
 t/50-launcher.t
+t/60-session-menu.t
 t/lib/PanelTestServer.pm

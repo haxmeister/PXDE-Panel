@@ -17,7 +17,7 @@ WriteMakefile(
     },
     TEST_REQUIRES => { 'Test::More' => 0 },
     META_MERGE => { 'meta-spec' => {version => 2},
-        prereqs => {runtime => {suggests => {'PXDE::Service' => '0.001', 'PXDE::Launcher' => '0.001'}}}, resources => { repository => {
+        prereqs => {runtime => {suggests => {'PXDE::Service' => '0.001', 'PXDE::Launcher' => '0.001', 'PXDE::Session' => '0.001'}}}, resources => { repository => {
         type => 'git',
         url => 'https://github.com/haxmeister/PXDE-Panel.git',
         web => 'https://github.com/haxmeister/PXDE-Panel',
