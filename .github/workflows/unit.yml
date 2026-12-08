@@ -62,6 +62,9 @@ jobs:
           git clone https://github.com/haxmeister/perl-PXDE-Launcher.git /tmp/pxde-launcher
           git -C /tmp/pxde-launcher checkout 58d1891ed51b79772f306de6a0f03aa6c4ab4b3a
           (cd /tmp/pxde-launcher && perl Makefile.PL && make && make install)
+          git clone https://github.com/haxmeister/perl-PXDE-Session.git /tmp/pxde-session
+          git -C /tmp/pxde-session checkout 29230e4a92daac41a516493d78285e49d48260cb
+          (cd /tmp/pxde-session && perl Makefile.PL && make && make install)
       - name: Run native DOM, X11 worker and graphical lifecycle tests
         env:
           PXDE_PANEL_REQUIRE_NATIVE: '1'

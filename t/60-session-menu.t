@@ -5,6 +5,8 @@ BEGIN {
     require PXDE::Panel::SessionMenu;
     require PXDE::Panel::View;
 }
+use File::Temp qw(tempdir);
+use Time::HiRes qw(time);
 use lib 't/lib';
 use PanelTestServer;
 my $xvfb = PanelTestServer->start;
@@ -52,5 +54,35 @@ $menu->tick;
 ok !$menu->context,'WM close disposes dialog';
 ok $ctx->is_valid,'panel survives';
 $menu->close;
+SKIP: {
+    skip 'Session control refuses root', 4 if !$< || !$>;
+    my $available = eval { require PXDE::Session::Control; require Linux::Event::Loop; 1 };
+    if (!$available) {
+        die $@ if $ENV{PXDE_PANEL_REQUIRE_SERVICE};
+        skip 'Install PXDE::Session to test the real logout socket', 4;
+    }
+    my $runtime = tempdir(CLEANUP=>1);
+    chmod 0700, $runtime or die $!;
+    local $ENV{XDG_RUNTIME_DIR} = $runtime;
+    my $loop = Linux::Event::Loop->new;
+    my $requests = 0;
+    my $control = PXDE::Session::Control->new(loop=>$loop, on_logout=>sub { ++$requests });
+    my $real = PXDE::Panel::SessionMenu->new;
+    $real->toggle;
+    $real->{doc}->get_element_by_id('cancel')->dispatch_event('click',{button=>0});
+    $real->tick;
+    $loop->run_once(20);
+    is $requests,0,'cancel sends nothing to real control socket';
+    $real->toggle;
+    $real->{doc}->get_element_by_id('logout')->dispatch_event('click',{button=>0});
+    $real->tick;
+    ok !$real->is_visible,'real socket send accepted';
+    my $deadline = time + 2;
+    while (!$requests && time < $deadline) { $loop->run_once(20) }
+    is $requests,1,'real session endpoint receives exactly one logout request';
+    ok $ctx->is_valid,'logout request does not destroy panel directly';
+    $real->close;
+    $control->close;
+}
 $ctx->window->close;
 done_testing;
