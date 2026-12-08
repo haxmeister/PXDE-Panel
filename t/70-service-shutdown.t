@@ -32,7 +32,8 @@ my $server = PXDE::Service::Server->new(loop=>$loop,runtime_dir=>$dir,x11=>1,
 my $child;
 END { if ($child) { kill 'KILL', $child; waitpid $child, 0 } }
 for my $sig (qw(INT TERM)) {
-    my ($log) = tempfile(UNLINK=>1);
+    my ($log,$log_path) = tempfile(UNLINK=>1);
+    open my $reader, '<', $log_path or die $!;
     my $pid = fork;
     die "fork: $!" unless defined $pid;
     if (!$pid) {
@@ -73,8 +74,8 @@ for my $sig (qw(INT TERM)) {
             next unless $type && $type->{format} == 32;
             $panel = $win if grep {$_ == $x->intern_atom('_NET_WM_WINDOW_TYPE_DOCK')} unpack 'L*',$type->{value};
         }
-        seek $log,0,0;
-        my $output = do {local $/; <$log>};
+        seek $reader,0,0;
+        my $output = do {local $/; <$reader>};
         ($launcher) = $output =~ /^launcher (\d+)$/m;
         ($menu) = $output =~ /^menu (\d+)$/m;
         if (waitpid($pid,WNOHANG)==$pid) { $status=$?; $child=undef; last }
@@ -96,7 +97,7 @@ for my $sig (qw(INT TERM)) {
     ok $menu && !$remaining{$menu},"SIG$sig: session menu removed";
     ok kill(0,$server->desktop_pid),"SIG$sig: shared service worker still running";
     if ($child) { kill 'KILL',$child; waitpid $child,0; $child=undef }
-    if (!defined($status) || $status != 0) { seek $log,0,0; diag do {local $/; <$log>} }
+    if (!defined($status) || $status != 0) { seek $reader,0,0; diag do {local $/; <$reader>} }
 }
 $server->close;
 my $deadline = time + 8;
