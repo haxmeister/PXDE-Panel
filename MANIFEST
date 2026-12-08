@@ -23,4 +23,5 @@ t/30-panel-window.t
 t/40-service.t
 t/50-launcher.t
 t/60-session-menu.t
+t/70-service-shutdown.t
 t/lib/PanelTestServer.pm

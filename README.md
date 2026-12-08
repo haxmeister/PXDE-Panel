@@ -21,7 +21,10 @@ make test
 perl -Ilib bin/pxde-panel --edge top --no-reserve
 ```
 
-Stop with Ctrl+C in the terminal. Once installed, run pxde-panel directly.
+Stop with Ctrl+C in the terminal. The panel handles SIGINT and SIGTERM
+through Linux::Event and closes all its own windows before waiting for
+worker cleanup. It does not stop the shared service. Once installed, run
+pxde-panel directly.
 
 The default is a 36-pixel panel along the bottom edge of the X screen with
 screen-space reservation enabled. Choose a free edge in XFCE4; use

@@ -1,6 +1,7 @@
 package PXDE::Panel;
 use v5.36;
 use Carp qw(croak);
+use POSIX qw(SIGINT SIGTERM);
 use PXDE::Panel::Geometry;
 use PXDE::Panel::View;
 
@@ -28,6 +29,7 @@ sub run ($self) {
         unless RmlUi->can('set_image_rgba') && RmlUi->can('remove_image');
     require Linux::Event::Loop;
     require Linux::Event::Kernel::Timer;
+    require Linux::Event::Kernel::Signal;
     require PXDE::Panel::X11;
     my $desktop_class;
     if ($self->{service}) {
@@ -40,7 +42,7 @@ sub run ($self) {
     }
     require PXDE::Panel::Launcher if $self->{launcher};
     require PXDE::Panel::SessionMenu if $self->{session_menu};
-    my ($dock, $ctx, $loop, $frame, $clock, $desktop, $launcher, $session_menu);
+    my ($dock, $ctx, $loop, $frame, $clock, $desktop, $launcher, $session_menu, $signal);
     my $toggle_session = 0;
     my $toggle_launcher = 0;
     my ($state, $view);
@@ -48,8 +50,16 @@ sub run ($self) {
     my $closing = 0;
     my $dirty = 0;
     my $quit = 0;
-    local $SIG{INT} = local $SIG{TERM} = sub { $quit = 1 };
+    # Watch signals before SDL can start native threads. They inherit the
+    # blocked signal mask, so the main loop receives the shutdown request.
     my $ok = eval {
+        $loop = Linux::Event::Loop->new;
+        $signal = Linux::Event::Kernel::Signal->new(
+            loop => $loop, signals => [SIGINT, SIGTERM],
+            on_signal => sub ($watch, $number, $count) {
+                $quit = 1;
+                $watch->loop->stop unless $closing;
+            });
         $dock = PXDE::Panel::X11->new;
         my $g = $dock->geometry(edge => $self->{edge}, height => $self->{height});
         $ctx = RmlUi::open_window(title => 'PXDE Panel',
@@ -92,7 +102,6 @@ sub run ($self) {
         $window->show;
         $ctx->render or die "RmlUi render failed\n";
 
-        $loop = Linux::Event::Loop->new;
         $desktop = $desktop_class->new(loop => $loop,
             on_change => sub ($client, $snapshot) { $state = $snapshot; $dirty = 1 },
             on_result => sub ($client, $result) {
@@ -170,20 +179,24 @@ sub run ($self) {
         1;
     };
     my $error = $@;
-    $frame->cancel if $frame;
-    $clock->cancel if $clock;
     $closing = 1;
-    my $clean = eval {
-        $session_menu->close if $session_menu;
-        $launcher->close if $launcher;
-        $self->_close_desktop($desktop, $loop) if $desktop;
-        $dock->close if $dock;
-        1;
-    };
-    my $cleanup_error = $@;
-    RmlUi::shutdown();
+    # Always try every cleanup step, even after an earlier failure.
+    # Remove visible windows before waiting for the private worker.
+    my @cleanup_errors;
+    for my $cleanup (
+        sub { $frame->cancel if $frame },
+        sub { $clock->cancel if $clock },
+        sub { $session_menu->close if $session_menu },
+        sub { $launcher->close if $launcher },
+        sub { RmlUi::shutdown() if RmlUi::is_initialized() },
+        sub { $dock->close if $dock },
+        sub { $self->_close_desktop($desktop, $loop) if $desktop },
+        sub { $signal->cancel if $signal },
+    ) {
+        eval { $cleanup->(); 1 } or push @cleanup_errors, $@;
+    }
     die $error unless $ok;
-    die $cleanup_error unless $clean;
+    die join('', @cleanup_errors) if @cleanup_errors;
     return;
 }
 # Keep driving the loop after close: the client owns timeout escalation and reaping.
@@ -245,7 +258,9 @@ socket. Save your work before logging out.
 
 Open the panel and run its event loop until it closes. The call returns
 after cleanup. It may throw an error if startup or rendering fails.
-Use Ctrl+C or SIGTERM to close the panel. Service mode leaves the shared
+Use Ctrl+C or SIGTERM to close the panel and its launcher and session
+menu windows. Linux::Event handles both signals. The windows are removed
+before waiting for worker cleanup. Service mode leaves the shared
 service running.
 
 =head1 COMMAND LINE

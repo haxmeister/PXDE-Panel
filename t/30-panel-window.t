@@ -23,7 +23,8 @@ my $root = $x->screen->{root};
 $x->change_property($root, $x->intern_atom('_NET_CLIENT_LIST'), 33, 32, '');
 my $child;
 END { if ($child) { kill 'KILL', $child; waitpid $child, 0 } }
-for my $failure (0, 1) {
+for my $mode (qw(TERM INT failure)) {
+    my $failure = $mode eq 'failure';
     my ($log) = tempfile(UNLINK => 1);
     my $pid = fork;
     die "fork: $!" unless defined $pid;
@@ -72,14 +73,14 @@ for my $failure (0, 1) {
     if ($panel && $worker) {
         my $hints = $x->get_property($panel, $x->intern_atom('WM_HINTS'));
         is((unpack 'L*', $hints->{value})[1], 0, 'SDL panel input hint stays false after map');
-        kill 'TERM', $pid unless $failure;
+        kill $mode, $pid unless $failure;
         $deadline = time + 8;
         while (time < $deadline) {
             if (waitpid($pid, WNOHANG) == $pid) { $status = $?; $child = undef; last }
             sleep 0.05;
         }
         if ($failure) { ok defined($status) && $status != 0, 'graphical exception exits with failure' }
-        else { is $status, 0, 'SIGTERM exits cleanly' }
+        else { is $status, 0, "SIG$mode exits cleanly" }
         ok !kill(0, $worker), 'worker gone before panel exits';
         ok !grep($_ == $panel, $x->query_tree($root)->{children}->@*), 'native window destroyed';
     }
