@@ -189,6 +189,7 @@ it back. Click a workspace name to switch workspaces.
 
 You need Linux, X11, Perl 5.36 or newer, Linux::Event, RmlUi,
 PXDE::XCB and PXDE::X11. The shared service mode also needs PXDE::Service.
+Install PXDE::Launcher to use the Applications button in service mode.
 
 =head1 METHODS
 
@@ -200,7 +201,10 @@ Set C<reserve> to 0 to leave the desktop's usable area unchanged.
 It defaults to 1, which asks the window manager to reserve space.
 
 Set C<service> to 1 to use the running shared PXDE service instead of
-a private X11 worker. The default is 0.
+a private X11 worker. The default is 0. Service mode also enables the
+Applications button by default. Set C<launcher> to 0 to hide the button
+and skip the extra window. The launcher shares the panel's event loop;
+it uses the shared service to find and start apps.
 
 =head2 run
 
@@ -220,7 +224,7 @@ desktop, choose a free edge and use C<--no-reserve> first.
 =head1 LIMITS
 
 The panel spans one X root screen. It does not yet provide a system tray,
-launcher button, settings editor or live screen resizing. If the service
+settings editor or live screen resizing. If the service
 fails, desktop controls are disabled and the clock remains visible.
 Restart the panel to reconnect.
 
