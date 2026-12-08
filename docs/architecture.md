@@ -6,14 +6,20 @@ provide rendering, event handling and X11 communication.
 
 ## Boundaries
 
-- Panel: lifecycle, document, taskbar, workspace switcher, clock and geometry.
+- Panel: lifecycle, document, taskbar, workspace switcher, clock, geometry,
+  launcher window and session menu.
 - PXDE::X11::Client: asynchronous desktop snapshots and control requests.
   Its worker owns runtime XCB connections and potentially blocking operations.
 - PXDE::Panel::X11: a short-lived XCB connection for root geometry and dock
   properties before the window is mapped. It closes before the UI loop runs.
 - RmlUi and Linux::Event: general-purpose libraries. Neither depends on PXDE.
-- Future session components: startup, settings, background, notifications and
-  window management remain separate responsibilities.
+- PXDE::Service: shared application catalog, icons, application launching,
+  desktop snapshots and controls. Service mode replaces the panel's private
+  X11 worker with a local IPC connection.
+- PXDE::Session: starts and stops the desktop session. The panel requests
+  logout through the session control socket.
+- Future components: settings, background, notifications and window
+  management remain separate responsibilities.
 
 The panel does not own the X server or window manager. Use standard EWMH
 and ICCCM so it works under XFWM4 now and a future PXDE session later.
@@ -30,17 +36,20 @@ active visible window. Workspace clicks use zero-based indices. The view
 never changes active state in anticipation of a successful request. Actual
 state comes from the next worker snapshot.
 
-Worker errors clear the controls without stopping the clock. There is no
-reconnect or request replay. On shutdown, UI timers stop first, then the
-client closes and the loop runs until its worker is reaped. RmlUi shuts down
-last. The same cleanup runs when a UI operation throws.
+Worker or service errors clear the controls without stopping the clock.
+There is no reconnect or request replay. The launcher and session menu
+share the panel's SDL event pump. The launcher has its own IPC connection
+and does not start a worker. On shutdown, UI timers stop, popup windows
+and the panel's graphical resources are closed, and any private X11 worker
+is reaped. The shared service stays running. The same cleanup runs when
+a UI operation throws.
 
 ## Next checkpoints
 
-1. Verify the taskbar and workspace switcher under XFCE4, including focus,
-   minimization/restoration, long lists and cleanup.
+1. Verify the integrated launcher and logout menu in a private PXDE session.
 2. Improve SDL wake integration and measure idle cost.
-3. Add application launching and shared configuration/theming when needed.
+3. Add shared configuration and theming when needed.
 
-Do not introduce a custom IPC bus, plugin framework, configuration daemon
-or session manager merely to support this panel.
+Keep shared desktop services and session supervision outside the panel.
+Do not introduce a separate IPC bus or plugin framework merely to support
+this panel.
