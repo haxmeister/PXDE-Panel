@@ -14,8 +14,10 @@ sub new ($class, %args) {
 }
 
 sub _create ($self) {
-    my $ctx = RmlUi::create_window('pxde-session-menu', title=>'PXDE Session',
-        width=>320,height=>176,borderless=>1,resizable=>0,%{$self->{options}},hidden=>1);
+    # Merge defaults before passing options to XS, which rejects duplicate keys.
+    my %window = (title=>'PXDE Session', width=>320, height=>176,
+        borderless=>1, resizable=>0, %{$self->{options}}, hidden=>1);
+    my $ctx = RmlUi::create_window('pxde-session-menu', %window);
     $self->{context} = $ctx;
     my $ok = eval {
         $self->{configure}->($ctx->window) if $self->{configure};

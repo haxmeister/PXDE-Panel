@@ -20,12 +20,14 @@ my $view = PXDE::Panel::View->new(document=>$doc,on_action=>sub {},on_session=>s
 $doc->show;
 $ctx->update;
 my ($sent,$fail) = (0,0);
-my $menu = PXDE::Panel::SessionMenu->new(on_logout=>sub { die "Test failure\n" if $fail; ++$sent });
+my $menu = PXDE::Panel::SessionMenu->new(width=>300,height=>160,x=>10,y=>20,
+    on_logout=>sub { die "Test failure\n" if $fail; ++$sent });
 ok !$menu->is_visible, 'dialog starts hidden';
 $doc->get_element_by_id('session')->dispatch_event('click',{button=>0});
 is $clicks,1,'button requests session menu';
 $menu->toggle;
 ok $menu->is_visible,'confirmation visible';
+is_deeply [$menu->context->dimensions], [300,160], 'caller dimensions override defaults without duplicate options';
 is $sent,0,'opening does not log out';
 # Test by dispatching on the dialog document owned by the menu.
 $menu->{doc}->get_element_by_id('cancel')->dispatch_event('click',{button=>0});

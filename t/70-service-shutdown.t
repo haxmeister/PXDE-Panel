@@ -75,7 +75,7 @@ for my $sig (qw(INT TERM)) {
             $panel = $win if grep {$_ == $x->intern_atom('_NET_WM_WINDOW_TYPE_DOCK')} unpack 'L*',$type->{value};
         }
         seek $reader,0,0;
-        my $output = do {local $/; <$reader>};
+        my $output = do {local $/; <$reader>} // '';
         ($launcher) = $output =~ /^launcher (\d+)$/m;
         ($menu) = $output =~ /^menu (\d+)$/m;
         if (waitpid($pid,WNOHANG)==$pid) { $status=$?; $child=undef; last }
