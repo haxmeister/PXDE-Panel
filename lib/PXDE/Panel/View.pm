@@ -29,6 +29,11 @@ sub new ($class, %arg) {
             }
         });
     }
+    if (my $cb = $arg{on_launcher}) {
+        $self->{doc}->get_element_by_id('launcher')->add_event_listener(click => sub ($event) {
+            $cb->() unless ($event->{parameters}{button} // 0) != 0;
+        });
+    }
     return $self;
 }
 
@@ -181,14 +186,15 @@ sub action ($self, $id) {
     return;
 }
 
-sub document ($class) {
-    return <<'RML';
+sub document ($class, %opt) {
+    my $rml = <<'RML';
 <rml>
 <head>
 <style>
 body { margin: 0; padding: 0; background-color: #20242b;
        color: #e8eaf0; font-size: 14px; width: 100%; height: 100%; }
 #bar { display: flex; width: 100%; height: 100%; align-items: center; }
+#launcher { margin-left: 6px; }
 #brand { padding-left: 12px; padding-right: 8px; font-weight: bold; flex-shrink: 0; }
 #workspaces, #tasks { display: flex; height: 100%; align-items: center;
                      overflow-x: auto; overflow-y: hidden; }
@@ -219,6 +225,8 @@ button.hidden { color: #a4adba; }
 </body>
 </rml>
 RML
+    $rml =~ s{<span id="brand">PXDE</span>}{<button id="launcher">Applications</button>} if $opt{launcher};
+    return $rml;
 }
 
 sub clock_text ($class, $epoch = time) {

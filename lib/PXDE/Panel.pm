@@ -8,7 +8,9 @@ our $VERSION = '0.01';
 
 sub new ($class, %arg) {
     my %opt = (edge => 'bottom', height => 36, reserve => 1, service => 0, %arg);
-    croak 'Unknown panel option' if grep { !/\A(?:edge|height|reserve|service)\z/ } keys %opt;
+    $opt{launcher} //= $opt{service};
+    croak 'The launcher requires service mode' if $opt{launcher} && !$opt{service};
+    croak 'Unknown panel option' if grep { !/\A(?:edge|height|reserve|service|launcher)\z/ } keys %opt;
     croak 'Edge must be top or bottom' unless $opt{edge} eq 'top' || $opt{edge} eq 'bottom';
     croak 'Height must be a positive integer' unless $opt{height} =~ /\A[1-9][0-9]*\z/;
     return bless \%opt, $class;
@@ -19,7 +21,7 @@ sub run ($self) {
     # SDL must create an X11 window, including in a mixed session.
     local $ENV{SDL_VIDEO_DRIVER} = 'x11';
     require RmlUi;
-    RmlUi->VERSION('0.05');
+    RmlUi->VERSION('0.06');
     die "RmlUi with in-memory image support is required\n"
         unless RmlUi->can('set_image_rgba') && RmlUi->can('remove_image');
     require Linux::Event::Loop;
@@ -34,7 +36,9 @@ sub run ($self) {
         PXDE::X11::Client->VERSION('0.002');
         $desktop_class='PXDE::X11::Client';
     }
-    my ($dock, $ctx, $loop, $frame, $clock, $desktop);
+    require PXDE::Panel::Launcher if $self->{launcher};
+    my ($dock, $ctx, $loop, $frame, $clock, $desktop, $launcher);
+    my $toggle_launcher = 0;
     my ($state, $view);
     my $status = 'Connecting to desktop...';
     my $closing = 0;
@@ -55,11 +59,12 @@ sub run ($self) {
         $dock->configure_dock($native->{window}, $g, $self->{reserve});
         $dock->close;
         # No direct XCB connection remains when the application loop starts.
-        my $doc = $ctx->load_document_from_string(PXDE::Panel::View->document)
+        my $doc = $ctx->load_document_from_string(PXDE::Panel::View->document(launcher => $self->{launcher}))
             or die "Cannot load panel document\n";
         $view = PXDE::Panel::View->new(document => $doc,
             register_image => sub (@args) { RmlUi::set_image_rgba(@args) },
             remove_image => sub ($name) { RmlUi::remove_image($name) },
+            on_launcher => $self->{launcher} ? sub { ++$toggle_launcher } : undef,
             on_action => sub ($method, @args) {
                 return unless $desktop && $desktop->state eq 'ready';
                 # Stale window IDs and WM rejection are reported asynchronously.
@@ -95,8 +100,22 @@ sub run ($self) {
                 $dirty = 1;
                 warn $error unless $closing;
             });
-        # SDL's bundled backend has no pollable event fd at present.
-        # Keep this temporary UI pump separate from widget timers.
+        if ($self->{launcher}) {
+            my $available = $g->{screen_height} - $g->{height};
+            my $h = $available < 500 ? $available : 500;
+            my $w = $g->{width} < 580 ? $g->{width} : 580;
+            my $y = $self->{edge} eq 'bottom' ? $g->{y} - $h : $g->{height};
+            $launcher = PXDE::Panel::Launcher->new(loop => $loop,
+                width => $w, height => $h, x => 0, y => $y,
+                borderless => 1, resizable => 0,
+                configure => sub ($window) {
+                    my $x11 = PXDE::Panel::X11->new;
+                    $x11->configure_launcher($window->native_handle->{window});
+                    $x11->close;
+                });
+        }
+        # One SDL event pump handles both native windows. Keep the existing
+        # frame timer for this checkpoint; no extra event loop or thread.
         $frame = Linux::Event::Kernel::Timer->new(loop => $loop, every => 0.05,
             on_timer => sub ($timer) {
                 # Apply snapshots before accepting clicks, outside RmlUi callbacks.
@@ -104,9 +123,15 @@ sub run ($self) {
                     $view->render($state, $status);
                     $dirty = 0;
                 }
-                if ($quit || !$ctx->process_events(0)) {
+                RmlUi::pump_events(256);
+                if ($quit || $window->close_requested) {
                     $loop->stop;
                     return;
+                }
+                if ($launcher) {
+                    $launcher->tick;
+                    $launcher->toggle if $toggle_launcher % 2;
+                    $toggle_launcher = 0;
                 }
                 $ctx->update or die "RmlUi update failed\n";
                 $ctx->render or die "RmlUi render failed\n";
@@ -121,6 +146,7 @@ sub run ($self) {
     $clock->cancel if $clock;
     $closing = 1;
     my $clean = eval {
+        $launcher->close if $launcher;
         $self->_close_desktop($desktop, $loop) if $desktop;
         $dock->close if $dock;
         1;

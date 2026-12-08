@@ -10,8 +10,10 @@ sub new ($class) {
 
 sub geometry ($self, %arg) {
     my %root = $self->{x}->get_geometry($self->{root})->%*;
-    return PXDE::Panel::Geometry->calculate(
+    my $g = PXDE::Panel::Geometry->calculate(
         width => $root{width}, screen_height => $root{height}, %arg);
+    $g->{screen_height} = $root{height};
+    return $g;
 }
 
 sub _atom ($self, $name) {
@@ -51,6 +53,15 @@ sub configure_dock ($self, $win, $g, $reserve) {
     return;
 }
 
+# Normal focusable window, not a dock. Do not reserve screen space or
+# put the launcher itself in the taskbar.
+sub configure_launcher ($self, $win) {
+    my $x = $self->{x};
+    my $g = $x->get_geometry($win);
+    die "Launcher window belongs to a different X11 screen\n" unless $g->{root} == $self->{root};
+    $self->_set32($win, '_NET_WM_STATE', 'ATOM',
+        map { $self->_atom("_NET_WM_STATE_$_") } qw(SKIP_TASKBAR SKIP_PAGER ABOVE));
+}
 sub close ($self) {
     my $x = delete $self->{x};
     $x->close if $x;

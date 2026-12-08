@@ -11,13 +11,13 @@ WriteMakefile(
     EXE_FILES => ['bin/pxde-panel'],
     PREREQ_PM => {
         'Linux::Event' => '0.120',
-        'RmlUi' => '0.05',
+        'RmlUi' => '0.06',
         'PXDE::XCB' => '0.001',
         'PXDE::X11' => '0.002',
     },
     TEST_REQUIRES => { 'Test::More' => 0 },
     META_MERGE => { 'meta-spec' => {version => 2},
-        prereqs => {runtime => {suggests => {'PXDE::Service' => '0.001'}}}, resources => { repository => {
+        prereqs => {runtime => {suggests => {'PXDE::Service' => '0.001', 'PXDE::Launcher' => '0.001'}}}, resources => { repository => {
         type => 'git',
         url => 'https://github.com/haxmeister/PXDE-Panel.git',
         web => 'https://github.com/haxmeister/PXDE-Panel',

@@ -5,7 +5,7 @@ This is the first release of the PXDE panel.
 
 ## Install and try
 
-Requires Perl 5.36+, an X11 session, Linux::Event 0.120+, RmlUi 0.05+
+Requires Perl 5.36+, an X11 session, Linux::Event 0.120+, RmlUi 0.06+
 (with its SDL3/OpenGL backend), PXDE::XCB 0.001+ and PXDE::X11 0.002+.
 Install the required library versions from their main branches if they are
 not available on CPAN yet:
@@ -80,7 +80,7 @@ has its own timer. Unchanged snapshots do not rebuild buttons. The dock
 uses an input hint to leave focus with the application when clicked.
 
 The panel spans one X root screen, not individual RandR monitors. Live
-screen resizing, launchers, trays, configuration persistence and plugin
+screen resizing, trays, configuration persistence and plugin
 APIs remain future work.
 
 ## Tests
@@ -128,7 +128,14 @@ Start PXDE::Service with X11 enabled, then run the panel:
 perl -Mblib bin/pxde-panel --service --edge top --no-reserve
 ```
 
-Install PXDE::Service 0.001 or newer first.
+Install PXDE::Service 0.001 and PXDE::Launcher 0.001 or newer first.
+Service mode now includes an Applications button. Click it to open or hide
+the launcher. Escape and a successful launch hide it. The panel keeps the
+window and app data loaded for quick reopening. A window-manager close
+request destroys only the launcher window; the next click recreates it.
+Use --no-launcher to disable the button. The panel and launcher share one
+Linux::Event loop and one SDL event pump, but have separate connections
+to the same service. The launcher does not start another worker.
 The panel uses the service for taskbar state, workspace changes, icons
 and window controls. It does not start a private X11 worker in this mode.
 It still uses its own brief XCB connection to set up its dock window.

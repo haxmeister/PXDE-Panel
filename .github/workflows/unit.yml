@@ -59,6 +59,9 @@ jobs:
           git clone https://github.com/haxmeister/perl-RmlUi.git /tmp/rmlui
           git -C /tmp/rmlui checkout bb84abf907ec5a8e1c71c3f0f551df380a3a6eb9
           (cd /tmp/rmlui && perl Makefile.PL && make && RMLUI_TEST_WINDOW=1 LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a make test && make install)
+          git clone https://github.com/haxmeister/perl-PXDE-Launcher.git /tmp/pxde-launcher
+          git -C /tmp/pxde-launcher checkout 58d1891ed51b79772f306de6a0f03aa6c4ab4b3a
+          (cd /tmp/pxde-launcher && perl Makefile.PL && make && make install)
       - name: Run native DOM, X11 worker and graphical lifecycle tests
         env:
           PXDE_PANEL_REQUIRE_NATIVE: '1'
