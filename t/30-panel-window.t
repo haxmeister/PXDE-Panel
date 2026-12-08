@@ -1,7 +1,10 @@
 use v5.36;
 use Test::More;
 use Time::HiRes qw(time sleep);
-use File::Temp qw(tempfile);
+use File::Temp qw(tempfile tempdir);
+use File::Path qw(make_path);
+use File::Copy qw(copy);
+use File::Basename qw(dirname);
 use POSIX qw(WNOHANG);
 use MIME::Base64 qw(encode_base64);
 use PXDE::Panel::View;
@@ -23,7 +26,20 @@ my $root = $x->screen->{root};
 $x->change_property($root, $x->intern_atom('_NET_CLIENT_LIST'), 33, 32, '');
 my $child;
 END { if ($child) { kill 'KILL', $child; waitpid $child, 0 } }
-for my $mode (qw(TERM INT failure)) {
+local $ENV{PXDE_THEME_DIR};
+delete $ENV{PXDE_THEME_DIR};
+my $default_path = PXDE::Panel::View->document_path;
+for my $mode (qw(TERM INT failure theme)) {
+    local $ENV{PXDE_THEME_DIR};
+    my $theme;
+    if ($mode eq 'theme') {
+        $theme = tempdir(CLEANUP => 1);
+        make_path("$theme/panel");
+        for my $file (qw(panel.rml panel.rcss)) {
+            copy(dirname($default_path)."/$file", "$theme/panel/$file") or die $!;
+        }
+        $ENV{PXDE_THEME_DIR} = $theme;
+    }
     my $failure = $mode eq 'failure';
     my ($log) = tempfile(UNLINK => 1);
     my $pid = fork;
@@ -73,7 +89,43 @@ for my $mode (qw(TERM INT failure)) {
     if ($panel && $worker) {
         my $hints = $x->get_property($panel, $x->intern_atom('WM_HINTS'));
         is((unpack 'L*', $hints->{value})[1], 0, 'SDL panel input hint stays false after map');
-        kill $mode, $pid unless $failure;
+        if ($theme) {
+            # Wait for the child to set up its inotify monitor. The panel
+            # creates its worker before installing the monitor.
+            sleep 0.4;
+            my $path = "$theme/panel/panel.rml";
+            open my $in, '<', $path or die $!;
+            my $source = do { local $/; <$in> };
+            close $in;
+            sub save_theme ($path, $text) {
+                open my $out, '>', "$path.tmp" or die $!;
+                print {$out} $text;
+                close $out or die $!;
+                rename "$path.tmp", $path or die $!;
+            }
+            sub logged ($fh, $regex) {
+                open my $reader, '<', '/proc/self/fd/' . fileno($fh) or die $!;
+                my $deadline = time + 5;
+                while (time < $deadline) {
+                    seek $reader, 0, 0;
+                    my $text = do { local $/; <$reader> } // '';
+                    return 1 if $text =~ $regex;
+                    sleep 0.05;
+                }
+                return 0;
+            }
+            my $bad = $source;
+            $bad =~ s/id="clock"/id="missing-clock"/;
+            save_theme($path, $bad);
+            ok logged($log, qr/Panel theme reload failed: Panel theme is missing #clock/),
+                'bad theme rejected without stopping panel';
+            ok kill(0,$pid), 'panel still running';
+            save_theme($path, $source);
+            ok logged($log, qr/Panel theme reloaded/), 'corrected theme reloaded';
+            ok scalar(grep { $_ == $panel } $x->query_tree($root)->{children}->@*),
+                'same native panel window after reload';
+        }
+        kill($theme ? 'TERM' : $mode, $pid) unless $failure;
         $deadline = time + 8;
         while (time < $deadline) {
             if (waitpid($pid, WNOHANG) == $pid) { $status = $?; $child = undef; last }
@@ -90,6 +142,10 @@ for my $mode (qw(TERM INT failure)) {
     $output =~ s/^Loaded font face 'LatoLatin' \[[^\n]+\] from '[^\n]+LatoLatin-[^\n]+\.ttf'\.\n//mg;
     # SVG support also reports successful initialization at info level.
     $output =~ s/^SVG plugin initialised\.\r?\n//mg;
+    if ($theme) {
+        $output =~ s/^Panel theme reload failed: Panel theme is missing #clock\r?\n//mg;
+        $output =~ s/^Panel theme reloaded\r?\n//mg;
+    }
     if ($failure) { is $output, "Intentional render failure\n", 'original graphical error survives cleanup' }
     else {
         diag $output if length($output // '');

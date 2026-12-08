@@ -207,6 +207,7 @@ sub run ($self) {
             $doc->close;
             ($doc, $view) = ($candidate, $next_view);
             undef $last;
+            warn "Panel theme reloaded\n";
             return;
         };
         # One SDL event pump handles both native windows. Keep the existing
